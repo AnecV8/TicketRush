@@ -10,7 +10,14 @@ workspace "TicketRush" {
     ticketrush -> paiement "Débite le client" "HTTPS"
   }
   views {
-    systemContext ticketrush { include * autolayout lr }
-    styles { element "External" { background #999999 } }
+    systemContext ticketrush {
+      include *
+      autolayout lr
+    }
+    styles {
+      element "External" {
+        background #999999
+      }
+    }
   }
 }
