@@ -29,8 +29,9 @@ jobs:
       - name: Validate C4 workspace
         run: >
           docker run --rm
-          -v "$PWD/docs/c4:/usr/local/structurizr"
-          structurizr/cli validate -workspace workspace.dsl
+          -v "$PWD/docs/c4:/usr/local/structurizr:ro"
+          structurizr/structurizr:2026.10.26
+          validate -workspace /usr/local/structurizr/workspace.dsl
 
   infra:
     name: Infrastructure
