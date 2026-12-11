@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VenteConfirmee v1",
+  "description": "Le paiement d'une réservation est accepté : les places sont vendues. Publié sur reservation.evenements, clé = reservationId.",
+  "type": "object",
+  "required": ["reservationId", "spectacleId", "places", "montantTotalCentimes", "devise"],
+  "properties": {
+    "reservationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "spectacleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "places": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["placeId", "categorie", "prixCentimes"],
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categorie": {
+            "type": "string"
+          },
+          "prixCentimes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "montantTotalCentimes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "devise": {
+      "description": "Code ISO 4217",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    }
+  },
+  "additionalProperties": false
+}

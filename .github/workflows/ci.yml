@@ -32,6 +32,33 @@ jobs:
           -v "$PWD/docs/c4:/usr/local/structurizr"
           structurizr/cli validate -workspace workspace.dsl
 
+  contrats:
+    name: Contrats d'événements
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: ${{ github.base_ref || 'main' }}
+    defaults:
+      run:
+        working-directory: contrats
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: contrats/package-lock.json
+
+      - name: Fetch base branch
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+
+      - name: Install validator
+        run: npm ci
+
+      - name: Validate examples and check compatibility with base branch
+        run: node verifier.mjs "origin/${BASE}"
+
   infra:
     name: Infrastructure
     runs-on: ubuntu-latest
