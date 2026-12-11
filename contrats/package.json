@@ -1,0 +1,12 @@
+{
+  "name": "ticketrush-contrats",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verifier": "node verifier.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}
