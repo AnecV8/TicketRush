@@ -1,4 +1,4 @@
-# ADR 0007 — Passerelle d'API avec Spring Cloud Gateway en version servlet
+# ADR 0008 — Passerelle d'API avec Spring Cloud Gateway en version servlet
 
 Statut : Proposé
 

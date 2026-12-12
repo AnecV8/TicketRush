@@ -45,7 +45,7 @@
     {
       "clientId": "ticketrush-tests",
       "name": "Tests automatisés et test de charge",
-      "description": "Local et CI seulement : obtient un jeton par mot de passe, sans navigateur (dette D11)",
+      "description": "Local et CI seulement : obtient un jeton par mot de passe, sans navigateur (dette D12)",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": false,

@@ -1,6 +1,6 @@
 # Passerelle d'API
 
-Seule porte d'entrée de TicketRush ([ADR 0004](../../docs/adr/0004-decoupage-services.md)). Elle vérifie le jeton d'accès de chaque requête, puis la transmet au service concerné ([ADR 0006](../../docs/adr/0006-securite-oidc-jetons-signes.md)). Construite à partir du [gabarit de service](../gabarit-service/README.md), avec Spring Cloud Gateway ([ADR 0007](../../docs/adr/0007-technologie-passerelle.md)).
+Seule porte d'entrée de TicketRush ([ADR 0004](../../docs/adr/0004-decoupage-services.md)). Elle vérifie le jeton d'accès de chaque requête, puis la transmet au service concerné ([ADR 0006](../../docs/adr/0006-securite-oidc-jetons-signes.md)). Construite à partir du [gabarit de service](../gabarit-service/README.md), avec Spring Cloud Gateway ([ADR 0008](../../docs/adr/0008-technologie-passerelle.md)).
 
 ## Routes
 
@@ -42,7 +42,7 @@ docker compose up -d --build --wait passerelle
 
 ## Essayer avec un vrai jeton
 
-Le client Keycloak `ticketrush-tests` permet d'obtenir un jeton sans navigateur (réservé aux essais, dette D11) :
+Le client Keycloak `ticketrush-tests` permet d'obtenir un jeton sans navigateur (réservé aux essais, dette D12) :
 
 ```powershell
 $jeton = (Invoke-RestMethod -Method Post -Uri http://localhost:8180/realms/ticketrush/protocol/openid-connect/token `
