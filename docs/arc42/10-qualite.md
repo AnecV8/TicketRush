@@ -104,7 +104,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Réponse** : chaque acheteur reçoit une position et un temps d'attente estimé ; la réservation ne reçoit que le débit d'admission fixé, pas le pic
 - **Mesure** : position et temps d'attente affichés en moins de 2 s (p95), moins de 1 % d'erreurs serveur, aucun service ne redémarre
 - **Remarque** : une vraie mise en vente attire plusieurs centaines de milliers de personnes. 50 000 est ce qu'un seul poste peut simuler (contrainte T2) ; la file étant sans état dans le service (état dans Redis), on monte en charge en ajoutant des instances.
-- **Résultat mesuré** (12/12/2026, un seul poste partagé, services limités à 512 Mo) : ❌ non atteint. Le poste tient **8 000 arrivées par minute** (p95 de 117 ms, 0 % d'erreur). À 50 000 par minute, la passerelle sature : p95 de 15,4 s, 13 540 acheteurs servis dans la minute, mais 0 % d'erreur et aucun redémarrage. La file d'attente seule n'est pas le goulot. Détail et méthode : [`load-tests/`](../../load-tests/README.md), [ADR 0008](../adr/0008-technologie-passerelle.md).
+- **Résultat mesuré** (12/12/2026, un seul poste partagé, services limités à 512 Mo) : ❌ non atteint. Le poste tient **8 000 arrivées par minute** (p95 de 117 ms, 0 % d'erreur). À 50 000 par minute, la passerelle sature : p95 de 15,4 s, seuls 13 540 acheteurs ont été servis dans la minute : k6 a abandonné les 36 461 autres arrivées (73 %), faute d'acheteurs virtuels libres. Les requêtes envoyées n'ont donné aucune erreur et aucun service n'a redémarré. La file d'attente seule n'est pas le goulot. Détail et méthode : [`load-tests/`](../../load-tests/README.md), [ADR 0008](../adr/0008-technologie-passerelle.md).
 
 ### Q5 — Requête sans jeton valide
 - **Source** : client HTTP sans jeton, avec un jeton expiré ou signé par une autre clé
@@ -121,7 +121,8 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : pic de la mise en vente
 - **Réponse** : les acheteurs sont admis dans l'ordre d'arrivée ; la réservation refuse toute demande sans jeton d'admission valide
 - **Mesure** : 0 inversion entre l'ordre d'arrivée et l'ordre d'admission sur tout le test ; 0 réservation sans jeton d'admission valide
-- **Remarque** : la règle pour les acheteurs arrivés avant l'ouverture (ordre d'arrivée ou tirage au sort) sera fixée par l'ADR de la file d'attente.
+- **Remarque** : les acheteurs arrivés avant l'ouverture sont tirés au sort ([ADR 0010](../adr/0010-file-attente.md)) ; la mesure porte donc sur les arrivées après l'ouverture.
+- **Résultat mesuré** (12/12/2026, un seul poste) : ✅ 6 000 arrivées en une minute, services démarrés à froid : **0 inversion** entre l'heure d'arrivée et le rang, **0 inversion** entre le rang et l'ordre d'admission, aucun acheteur admis deux fois. Le premier essai avait trouvé des doubles admissions (deux tours d'admission en même temps) : le verrou est maintenant tenu pendant tout le tour (ADR 0010). Méthode : [load-tests](../../load-tests/README.md).
 
 ### Q13 — Robots et rejeu de jetons
 - **Source** : robot ou acheteur malveillant
