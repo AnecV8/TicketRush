@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import java.util.UUID;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
 
 import fr.esgi.ticketrush.fileattente.application.EnTete;
@@ -70,14 +71,22 @@ class FilesRedis implements Files {
         return ids == null ? Set.of() : ids.stream().map(UUID::fromString).collect(Collectors.toSet());
     }
 
+    /** Valeur du verrou propre à cette instance : on ne rend que le verrou que l'on a pris. */
+    private final String instance = UUID.randomUUID().toString();
+
+    /** Supprime le verrou seulement s'il porte encore notre valeur (lire puis supprimer en une seule opération Redis). */
+    private static final RedisScript<Long> RENDRE_SI_A_NOUS = RedisScript.of(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", Long.class);
+
     @Override
     public boolean prendreLeTourAdmission(UUID spectacleId, Duration duree) {
-        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("tour:" + spectacleId, "1", duree)); // SET NX PX
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("tour:" + spectacleId, instance, duree)); // SET NX PX
     }
 
     @Override
     public void rendreLeTourAdmission(UUID spectacleId) {
-        redis.delete("tour:" + spectacleId);
+        // Si notre tour a dépassé la durée du verrou, une autre instance a pu le reprendre : on ne le lui retire pas.
+        redis.execute(RENDRE_SI_A_NOUS, List.of("tour:" + spectacleId), instance);
     }
 
     @Override
