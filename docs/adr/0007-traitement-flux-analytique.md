@@ -34,7 +34,7 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 - Si le service tombe entre la transaction et l'offset, le lot est relu au redémarrage et tous ses `id` sont déjà connus : rien n'est compté deux fois. Les compteurs ont l'effet d'un traitement « exactement une fois », sans transaction Kafka.
 - Seuls les types utiles sont traités : `VenteConfirmee`, et les entrées, admissions, abandons et entrées en double de la file. Les autres types et les champs inconnus sont ignorés ([section 8](../arc42/08-concepts-transverses.md)).
 - Un événement illisible ou non conforme à son contrat est rangé, avec son contenu brut, dans la table `evenement_rejete` et journalisé en `ERROR` : il ne bloque pas la partition, et l'écart reste visible.
-- Les noms et le contenu des événements de la file sont ceux des contrats que le rôle B publiera dans `contrats/file-attente/` : l'analytique s'y conforme (R6).
+- Les noms et le contenu des événements de la file sont ceux des contrats que le Basma publiera dans `contrats/file-attente/` : l'analytique s'y conforme (R6).
 
 ### 2. État : des sommes par spectacle, datées par l'événement
 - Les agrégats sont des sommes par spectacle : places vendues et chiffre d'affaires par catégorie, ventes par minute, entrées, admissions, abandons et entrées en double.
@@ -54,19 +54,19 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 - Le service vérifie le rôle `organisateur` et ferme le flux à l'expiration du jeton (`exp`) : le frontend le rouvre avec le jeton renouvelé, et une connexion ne survit jamais à son jeton.
 - Chaque message est un instantané complet des agrégats du spectacle, pas un incrément : après une coupure, le premier message suffit à remettre l'écran à jour.
 - Chaque seconde, chaque instance relit dans PostgreSQL les agrégats des spectacles que ses clients suivent, et n'envoie un message que s'ils ont changé. Aucune instance ne garde d'état propre : n'importe laquelle peut servir n'importe quel flux.
-- La passerelle doit transmettre une réponse longue au fil de l'eau, sans la mettre en mémoire tampon ni la couper au bout du délai habituel : besoin à prendre en compte dans sa configuration (rôle B).
+- La passerelle doit transmettre une réponse longue au fil de l'eau, sans la mettre en mémoire tampon ni la couper au bout du délai habituel : besoin à prendre en compte dans sa configuration (Basma).
 
 ### 5. Mesure de Q6
 - Pour chaque `VenteConfirmee` comptée, le service enregistre le délai entre son champ `time` et la validation de la transaction qui la compte, dans l'histogramme `ticketrush.analytique.vente.delai` (en secondes, sans attribut).
 - L'envoi SSE ajoute au plus 1 s, et l'affichage dans le navigateur est négligeable en local : Q6 est tenu si le p95 de cet histogramme reste sous 4 s, ce que montre un panneau du tableau de bord Grafana.
 - Budget du délai au p95 :
 
-| Étape                                       | Budget                                     |
-|---------------------------------------------|--------------------------------------------|
-| Relais de l'outbox et transit dans Redpanda | Fixé avec l'ADR de la réservation (rôle A) |
-| Attente du lot (`fetch.max.wait.ms`)        | 500 ms au plus                             |
-| Transaction PostgreSQL du lot               | Quelques dizaines de millisecondes         |
-| Envoi SSE                                   | 1 s au plus                                |
+| Étape                                       | Budget                                    |
+|---------------------------------------------|-------------------------------------------|
+| Relais de l'outbox et transit dans Redpanda | Fixé avec l'ADR de la réservation (Sihem) |
+| Attente du lot (`fetch.max.wait.ms`)        | 500 ms au plus                            |
+| Transaction PostgreSQL du lot               | Quelques dizaines de millisecondes        |
+| Envoi SSE                                   | 1 s au plus                               |
 
 - Le compteur `ticketrush.analytique.evenements.ignores`, avec le motif (`deja_traite`, `non_utilise`, `rejete`) comme seul attribut, montre les doublons écartés pendant la démonstration de Q9.
 - Le retard du groupe `analytique` se lit avec `rpk group describe analytique`. Pour un lot, l'agent OpenTelemetry crée une trace reliée aux traces des producteurs par des liens (Q8).
@@ -92,4 +92,4 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 - **−** Le frontend ne peut pas utiliser `EventSource`, et la passerelle doit accepter des réponses longues.
 - **−** Pas de fenêtre glissante ni de jointure entre flux : un indicateur qui en demanderait une remettrait Kafka Streams en question.
 - **Point de sensibilité** : la taille et l'attente des lots (`max.poll.records`, `fetch.max.wait.ms`), avec la période d'envoi SSE. Des lots plus gros ou plus espacés soulagent PostgreSQL, donc la réservation (Q2), mais allongent le délai d'affichage (Q6) ; des lots plus petits font l'inverse. On part des valeurs par défaut du client Kafka (500 messages, 500 ms), puis le test de charge k6 les ajuste en suivant `ticketrush.analytique.vente.delai` et le p95 de la réservation.
-- Hors du périmètre de cet ADR : pour qu'un organisateur ne voie que ses propres spectacles, l'analytique devra garder une copie de `catalogue.evenements`, relation à ajouter à la carte de contexte avec le rôle B. La vue C4 des conteneurs sera complétée (accès de l'analytique à PostgreSQL, flux SSE) dans une PR séparée.
+- Hors du périmètre de cet ADR : pour qu'un organisateur ne voie que ses propres spectacles, l'analytique devra garder une copie de `catalogue.evenements`, relation à ajouter à la carte de contexte avec Basma. La vue C4 des conteneurs sera complétée (accès de l'analytique à PostgreSQL, flux SSE) dans une PR séparée.
