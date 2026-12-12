@@ -1,3 +1,5 @@
-# Jetons générés par generer-jetons.mjs (35 Mo pour 50 000 acheteurs) et résultats d'exécution
+# Générés sur le poste par generer-jetons.mjs : clé de test, realm « charge », jetons (35 Mo pour 50 000 acheteurs)
+cle-charge.pem
+keycloak-charge/
 jetons.json
 resultat-*.json

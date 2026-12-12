@@ -87,24 +87,5 @@
       "credentials": [{ "type": "password", "value": "organisateur1", "temporary": false }],
       "realmRoles": ["organisateur"]
     }
-  ],
-  "components": {
-    "org.keycloak.keys.KeyProvider": [
-      { "name": "rsa-generated", "providerId": "rsa-generated", "subComponents": {}, "config": { "priority": ["100"] } },
-      { "name": "hmac-generated-hs512", "providerId": "hmac-generated", "subComponents": {}, "config": { "priority": ["100"], "algorithm": ["HS512"] } },
-      { "name": "aes-generated", "providerId": "aes-generated", "subComponents": {}, "config": { "priority": ["100"] } },
-      {
-        "name": "cle-test-charge",
-        "providerId": "rsa",
-        "subComponents": {},
-        "config": {
-          "priority": ["10"],
-          "enabled": ["true"],
-          "active": ["true"],
-          "algorithm": ["RS256"],
-          "privateKey": ["-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC14HaGfwn1RQXY\nmhEyzoW9CNMxifF9QmspBEv+NpzgB9ieA6BwPNlrnNJuKvjFxtQKXVOCZZc5QeR+\nVkA8roQEzkco+mThp/WkjfYZSg+P5bJj0WVpdWcs7kP5tqdx3Yc2gZkLrGW22kiW\nim4iI+TKOx03g4tdwyPiiF8D7gUMAFX+6Qw19MjLPgRJCYWJ4VqZkZcPvNfmLqdr\nVgaIslrWjfpsW5dyMh29zwOl5JoKF2s7e7Z0DuD94AM2e1qTphFe3m52UkTtAUBU\nzBN49DP0gyypYVn9mzsXCldnHW62Zc5plXmkhWTE4MTEdaTiaAXz+v47LSnELaYA\nXv1IJuXHAgMBAAECggEAIkPesKogeyf82Pj1woesJJgUCeI+L+YigEDB/GvXlFGG\nGwb95AdiwuZxsrW/1qsF6cn5YLi5C92BKdggFA6g6rLeLzc1aFoXamAgfFU6p1aU\nDEA4Be1LeeiNv+8MjuQ4hClYZx2csB1hzZLY+u+ePAd1Eq9iw1BvY09j7z6Zjs/z\n0MBVyBgzGXJ3xYlP8iAZKlSL9f9i/TXbYifu2qwDlLICKETdD12Kh39a1HjV3dlh\nu+3FcTc7KC3TqUY3FfB8xH4szoAzaJAfcB045BuWnJ2HOXx+vahnn434GuUg1bAJ\nUdj4fFuHmiTt/Sng49JsB/Dgm5Fuq0TGny7VvTUe4QKBgQDqCTKfOB1qrGSUBr8k\n9YXu4tmYJQBX7f3cah/Zr4YSEQ5x1ZPZizrRQwK57OA06uv9pRrPE7qpoKpWl+0F\nnwcyyQSnmypWwO5oiSX3N1ekuvW4LPRWvazjr/KkA/6ADrNGKZ4j9smINZY63m0l\nQ28Ji28xTwm6xXs46yE8mLJsNwKBgQDG8h9efWAKbPEXWjcwQr9/JzSZiccoRiHP\nli1iRElTuZWzde///yusqbNBaX1EFCJVp3kyNGvtkGbWYAaEo9nCbeXbveE1lY5a\npDhjGMbcuTUh5zCcSFiOBC4e+kPn+4wnYlDl0CbOp3SqvStvD5ePnFdKigZ7+v9E\njJ3q5gIq8QKBgQC24lshmss6Cd9K4X7LFeYEiFb7kqaTD9JaRMAA7y24voVoJTs1\nO5zJ3DCsM9P85jtl6Xhqq4MpfPi/VFePFfedEwLFKvbJ9lgXbl0xs5iUjNjphI+n\nnO8Wue7Fhq2BSnuDb5A5kGdqPl3YQOpPvUNu1PweLyJuRlYFY5CEdtquvwKBgQC4\nrzZNumf45a9eNWK8S4qIGLYsvomCqrBijBBvg+LqdYMySQ7WgGRj8lm1JJ+kHmjN\nSR4qbB2xOPculZAXfB//7ZOPzZKO8tpm7MJnxC1/4/MeGQe4XTTQCbNjEIMPjSZL\nvWpKHVSZTTzx75CtljTlnYYvbTidyaFFWqCS2pkykQKBgGPf35quv66x8gZ6JnHc\nmoVi94CVs0hWuHEuWSRyh0tlgNifPtzyO6E8ezcyWZaXI2GsVXWK02RGOl93k7U+\nCVuwgkAowQesy02dXq6+X9Q3TfFTceBzMMnJ2nY6gThGwCdoxfYKQ3QwjZRxGB1k\nVZ5n7CqpTDybiZvSMZAt7DmN\n-----END PRIVATE KEY-----"]
-        }
-      }
-    ]
-  }
+  ]
 }
