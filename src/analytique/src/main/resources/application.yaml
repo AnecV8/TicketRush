@@ -38,6 +38,7 @@ ticketrush:
     topics:
       catalogue: catalogue.evenements
       reservation: reservation.evenements
+      file-attente: file-attente.evenements
   # Vérification du jeton d'accès (ADR 0006), comme à la passerelle.
   securite:
     jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}

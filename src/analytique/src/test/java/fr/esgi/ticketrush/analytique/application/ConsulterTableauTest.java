@@ -26,7 +26,7 @@ class ConsulterTableauTest {
 
         @Override
         public Tableau tableau(UUID spectacleId) {
-            return Tableau.de(spectacleId, "Concert", List.of(), List.of());
+            return Tableau.de(spectacleId, "Concert", List.of(), List.of(), List.of());
         }
     });
 

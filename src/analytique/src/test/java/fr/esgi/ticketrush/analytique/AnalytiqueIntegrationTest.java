@@ -179,6 +179,34 @@ class AnalytiqueIntegrationTest {
         mvc.perform(get(flux)).andExpect(status().isUnauthorized());
     }
 
+    static String mouvementFile(String type, UUID spectacleId, String time, String dataEnPlus) {
+        return """
+                {"id": "%s", "type": "%s", "version": 1, "source": "file-attente", "time": "%s",
+                 "data": {"spectacleId": "%s", "compteId": "%s"%s}}
+                """.formatted(UUID.randomUUID(), type, time, spectacleId, UUID.randomUUID(), dataEnPlus);
+    }
+
+    @Test
+    void la_file_d_attente_apparait_dans_le_tableau_de_bord() throws Exception {
+        UUID spectacleId = UUID.randomUUID();
+        UUID organisateurId = UUID.randomUUID();
+        publier("catalogue.evenements", spectacleId.toString(), venteProgrammee(spectacleId, organisateurId));
+        String entree = ", \"rang\": 12, \"salleAttente\": false";
+        String admis = ", \"rang\": 1, \"admisJusqua\": \"2026-11-24T18:10:00Z\"";
+        for (int i = 0; i < 3; i++) {
+            publier("file-attente.evenements", spectacleId.toString(), mouvementFile("AcheteurEntreDansLaFile", spectacleId, "2026-11-24T18:00:0" + i + "Z", entree));
+        }
+        publier("file-attente.evenements", spectacleId.toString(), mouvementFile("EntreeEnDoubleRamenee", spectacleId, "2026-11-24T18:00:05Z", ""));
+        publier("file-attente.evenements", spectacleId.toString(), mouvementFile("AcheteurAdmis", spectacleId, "2026-11-24T18:01:00Z", admis));
+
+        attendre(() -> jdbc.queryForObject("SELECT coalesce(sum(entrees + doublons + admis), 0) FROM file_par_minute WHERE spectacle_id = ?",
+                Long.class, spectacleId), n -> n >= 5);
+        String contenu = mvc.perform(get("/api/analytique/spectacles/" + spectacleId + "/flux").with(compte(organisateurId, "organisateur")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(contenu).contains("\"entrees\":3").contains("\"doublons\":1").contains("\"admis\":1").contains("\"enAttente\":2");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM file_par_minute WHERE spectacle_id = ?", Long.class, spectacleId)).isEqualTo(2);
+    }
+
     static String contenu(MockHttpServletResponse reponse) {
         try {
             return reponse.getContentAsString();

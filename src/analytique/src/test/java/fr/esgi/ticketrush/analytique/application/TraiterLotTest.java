@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import fr.esgi.ticketrush.analytique.domaine.Evenement;
 import fr.esgi.ticketrush.analytique.domaine.Evenement.PlaceVendue;
+import fr.esgi.ticketrush.analytique.domaine.MouvementsFile;
 import fr.esgi.ticketrush.analytique.domaine.Ventes;
 
 /** Règles du traitement d'un lot, sans base ni Kafka : un faux port Projections en mémoire. */
@@ -23,6 +24,7 @@ class TraiterLotTest {
         final Set<UUID> traites = new HashSet<>();
         final List<Evenement.VenteProgrammee> spectacles = new ArrayList<>();
         final List<Ventes> ventes = new ArrayList<>();
+        final List<MouvementsFile> file = new ArrayList<>();
         final List<MessageLu.Rejete> rejets = new ArrayList<>();
 
         @Override
@@ -44,6 +46,11 @@ class TraiterLotTest {
         @Override
         public void ajouterVentes(Ventes lot) {
             ventes.add(lot);
+        }
+
+        @Override
+        public void ajouterMouvementsFile(MouvementsFile mouvements) {
+            file.add(mouvements);
         }
 
         @Override
@@ -91,6 +98,24 @@ class TraiterLotTest {
         assertThat(bilan.rejetes()).isEqualTo(1);
         assertThat(projections.rejets).containsExactly(illisible);
         assertThat(bilan.ventesComptees()).hasSize(1);
+    }
+
+    @Test
+    void les_mouvements_de_la_file_sont_comptes_une_seule_fois() {
+        Instant t = Instant.parse("2026-11-24T18:00:03Z");
+        UUID entree = UUID.randomUUID();
+        List<MessageLu> lot = List.of(
+                new MessageLu.Utile(new Evenement.AcheteurEntre(entree, t, spectacle)),
+                new MessageLu.Utile(new Evenement.AcheteurEntre(entree, t, spectacle)), // doublon de livraison
+                new MessageLu.Utile(new Evenement.EntreeEnDouble(UUID.randomUUID(), t, spectacle)),
+                new MessageLu.Utile(new Evenement.AcheteurAdmis(UUID.randomUUID(), t, spectacle)));
+        TraiterLot.Bilan bilan = traiter.traiter(lot);
+
+        assertThat(bilan.dejaTraites()).isEqualTo(1);
+        assertThat(projections.file).hasSize(1);
+        assertThat(projections.file.get(0).parMinute().values())
+                .containsExactly(new MouvementsFile.Compteurs(1, 1, 1));
+        assertThat(projections.ventes).isEmpty();
     }
 
     @Test

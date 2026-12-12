@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import fr.esgi.ticketrush.analytique.application.MessageLu;
 import fr.esgi.ticketrush.analytique.application.Projections;
 import fr.esgi.ticketrush.analytique.domaine.Evenement;
+import fr.esgi.ticketrush.analytique.domaine.MouvementsFile;
 import fr.esgi.ticketrush.analytique.domaine.Ventes;
 
 /** Adaptateur PostgreSQL du port Projections (schéma analytique). Une requête par table et par lot, pas par événement. */
@@ -66,6 +67,20 @@ class ProjectionsJdbc implements Projections {
                 """, ventes.parMinute().entrySet().stream()
                 .map(e -> new Object[] {e.getKey().spectacleId(), Timestamp.from(e.getKey().minute()),
                         e.getValue().places(), e.getValue().montantCentimes()})
+                .toList());
+    }
+
+    @Override
+    public void ajouterMouvementsFile(MouvementsFile mouvements) {
+        jdbc.batchUpdate("""
+                INSERT INTO file_par_minute (spectacle_id, minute, entrees, doublons, admis) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (spectacle_id, minute) DO UPDATE
+                SET entrees = file_par_minute.entrees + excluded.entrees,
+                    doublons = file_par_minute.doublons + excluded.doublons,
+                    admis = file_par_minute.admis + excluded.admis
+                """, mouvements.parMinute().entrySet().stream()
+                .map(e -> new Object[] {e.getKey().spectacleId(), Timestamp.from(e.getKey().minute()),
+                        e.getValue().entrees(), e.getValue().doublons(), e.getValue().admis()})
                 .toList());
     }
 

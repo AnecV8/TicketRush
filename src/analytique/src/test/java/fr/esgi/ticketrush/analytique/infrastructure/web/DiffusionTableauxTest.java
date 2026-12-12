@@ -48,7 +48,7 @@ class DiffusionTableauxTest {
     }));
 
     Tableau ventes(long places) {
-        return Tableau.de(spectacle, "Concert", List.of(new Tableau.Categorie("fosse", places, places * 4500)), List.of());
+        return Tableau.de(spectacle, "Concert", List.of(new Tableau.Categorie("fosse", places, places * 4500)), List.of(), List.of());
     }
 
     @Test
@@ -82,9 +82,20 @@ class DiffusionTableauxTest {
     }
 
     @Test
+    void en_attente_vaut_les_entrees_moins_les_admissions() {
+        Tableau.File file = Tableau.File.de(List.of(
+                new Tableau.MinuteFile(java.time.Instant.parse("2026-11-24T18:00:00Z"), 120, 7, 50),
+                new Tableau.MinuteFile(java.time.Instant.parse("2026-11-24T18:01:00Z"), 30, 1, 60)));
+        assertThat(file.entrees()).isEqualTo(150);
+        assertThat(file.doublons()).isEqualTo(8);
+        assertThat(file.admis()).isEqualTo(110);
+        assertThat(file.enAttente()).isEqualTo(40);
+    }
+
+    @Test
     void les_totaux_sont_la_somme_des_categories() {
         Tableau tableau = Tableau.de(spectacle, "Concert", List.of(
-                new Tableau.Categorie("assise", 1, 6500), new Tableau.Categorie("fosse", 2, 9000)), List.of());
+                new Tableau.Categorie("assise", 1, 6500), new Tableau.Categorie("fosse", 2, 9000)), List.of(), List.of());
         assertThat(tableau.places()).isEqualTo(3);
         assertThat(tableau.montantCentimes()).isEqualTo(15500);
     }
