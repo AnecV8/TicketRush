@@ -21,15 +21,17 @@ public class AdmettreLesSuivants {
     private static final Duration TOUR = Duration.ofMillis(900);
 
     private final Files files;
+    private final EvenementsFile evenements;
     private final SignatureAdmission signature;
     private final Clock horloge;
     private final int debitParSeconde;
     private final Duration validiteJeton;
 
-    public AdmettreLesSuivants(Files files, SignatureAdmission signature, Clock horloge,
+    public AdmettreLesSuivants(Files files, EvenementsFile evenements, SignatureAdmission signature, Clock horloge,
                                @Value("${ticketrush.file-attente.debit-par-seconde}") int debitParSeconde,
                                @Value("${ticketrush.file-attente.duree-jeton-admission}") Duration validiteJeton) {
         this.files = files;
+        this.evenements = evenements;
         this.signature = signature;
         this.horloge = horloge;
         this.debitParSeconde = debitParSeconde;
@@ -48,10 +50,12 @@ public class AdmettreLesSuivants {
             // Le jeton est enregistré AVANT de retirer le compte de la file : à aucun moment l'acheteur n'est ni dans
             // la file ni admis. S'il revient entre les deux, l'entrée lui rend son jeton ; si l'instance tombe entre
             // les deux, il reste en tête de file et sera admis au tour suivant.
-            for (String compte : files.premiers(spectacleId, debitParSeconde)) {
-                files.admettre(spectacleId, compte,
-                        signature.signer(compte, spectacleId, maintenant, maintenant.plus(validiteJeton)), validiteJeton);
+            Instant expiration = maintenant.plus(validiteJeton);
+            for (EnTete enTete : files.premiers(spectacleId, debitParSeconde)) {
+                String compte = enTete.compte();
+                files.admettre(spectacleId, compte, signature.signer(compte, spectacleId, maintenant, expiration), validiteJeton);
                 files.retirer(spectacleId, compte);
+                evenements.acheteurAdmis(spectacleId, compte, enTete.rang(), expiration);
                 admis++;
             }
         }

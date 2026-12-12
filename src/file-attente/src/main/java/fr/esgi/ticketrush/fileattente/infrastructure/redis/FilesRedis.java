@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
+import fr.esgi.ticketrush.fileattente.application.EnTete;
 import fr.esgi.ticketrush.fileattente.application.Files;
 import fr.esgi.ticketrush.fileattente.domaine.Vente;
 
@@ -54,8 +55,8 @@ class FilesRedis implements Files {
     }
 
     @Override
-    public void ajouterSiAbsent(UUID spectacleId, String compte, double rang) {
-        redis.opsForZSet().addIfAbsent(cleFile(spectacleId), compte, rang); // ZADD NX
+    public boolean ajouterSiAbsent(UUID spectacleId, String compte, double rang) {
+        return Boolean.TRUE.equals(redis.opsForZSet().addIfAbsent(cleFile(spectacleId), compte, rang)); // ZADD NX
     }
 
     @Override
@@ -75,9 +76,9 @@ class FilesRedis implements Files {
     }
 
     @Override
-    public List<String> premiers(UUID spectacleId, int n) {
-        var premiers = redis.opsForZSet().range(cleFile(spectacleId), 0, n - 1);
-        return premiers == null ? List.of() : List.copyOf(premiers);
+    public List<EnTete> premiers(UUID spectacleId, int n) {
+        var premiers = redis.opsForZSet().rangeWithScores(cleFile(spectacleId), 0, n - 1);
+        return premiers == null ? List.of() : premiers.stream().map(t -> new EnTete(t.getValue(), t.getScore())).toList();
     }
 
     @Override
