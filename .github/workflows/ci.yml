@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [gabarit-service]
+        service: [gabarit-service, catalogue]
     defaults:
       run:
         working-directory: src/${{ matrix.service }}

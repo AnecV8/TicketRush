@@ -45,6 +45,7 @@ flowchart LR
   IDN -- "R7 · A → V · Conformiste<br/>OIDC, jetons d'accès" --> FILE
   IDN -- "R7" --> RES
   PAY -- "R8 · A → V · Couche anticorruption" --> RES
+  CAT -- "R9 · A → V · Conformiste<br/>VenteProgrammee" --> ANA
 ```
 
 ## Les relations
@@ -59,6 +60,7 @@ flowchart LR
 | R6 | File d'attente → Analytique           | Conformiste, événements publiés          | `file-attente.evenements` : entrées, admissions, abandons, doublons                   | Longueur de la file et taux d'abandon sur le tableau de bord de l'organisateur                                                                                                                                                            | Proposé par Basma, confirmé par Mariam   |
 | R7 | Identité → tous les contextes         | Conformiste                              | Jetons d'accès OIDC : identifiant du compte (`sub`) et rôles (acheteur, organisateur) | Sous-domaine générique : on adopte le modèle standard d'OIDC au lieu d'en inventer un                                                                                                                                                     | Proposé par Basma                        |
 | R8 | Prestataire de paiement → Réservation | Couche anticorruption                    | Demandes de débit et résultats                                                        | Le modèle du prestataire ne doit pas entrer dans le domaine : un adaptateur traduit vers un port du domaine (architecture hexagonale, ADR 0005)                                                                                           | À confirmer par Sihem                    |
+| R9 | Catalogue → Analytique | Conformiste, événements publiés | `VenteProgrammee` : spectacle et organisateur | L'analytique ne montre à un organisateur que ses propres spectacles ([ADR 0007](../adr/0007-traitement-flux-analytique.md)) | Proposé par Mariam |
 
 ## Ce que la carte montre
 

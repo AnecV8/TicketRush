@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VenteProgrammee v1",
+  "description": "L'organisateur a programmé la vente d'un spectacle : ses places, leurs prix et l'heure d'ouverture de la vente sont fixés. Publié sur catalogue.evenements, clé = spectacleId. Consommé par la réservation (copie des places, R1), la file d'attente (heure d'ouverture, R2) et l'analytique (organisateur du spectacle).",
+  "type": "object",
+  "required": ["spectacleId", "organisateurId", "titre", "lieu", "debut", "ouvertureVente", "devise", "places"],
+  "properties": {
+    "spectacleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "organisateurId": {
+      "description": "Identifiant du compte de l'organisateur : le sub de son jeton Keycloak",
+      "type": "string",
+      "format": "uuid"
+    },
+    "titre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "lieu": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "debut": {
+      "description": "Début du spectacle, ISO 8601 en UTC",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "ouvertureVente": {
+      "description": "Ouverture de la vente, ISO 8601 en UTC, avant le début du spectacle",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "devise": {
+      "description": "Code ISO 4217",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "places": {
+      "description": "Toutes les places mises en vente, au plus 5 000 (Q1)",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": ["placeId", "libelle", "categorie", "prixCentimes"],
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "libelle": {
+            "description": "Repère lisible par l'acheteur, par exemple « Fosse 0142 » ou « Rang C, siège 12 »",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "categorie": {
+            "type": "string"
+          },
+          "prixCentimes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
