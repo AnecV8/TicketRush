@@ -41,12 +41,12 @@ public class EntrerDansLaFile {
             long numero = salleAttente ? 0 : files.prochainNumero(spectacleId);
             double rang = vente.rang(maintenant, numero, ThreadLocalRandom.current().nextDouble());
             if (files.ajouterSiAbsent(spectacleId, compte, rang)) {
-                evenements.acheteurEntre(spectacleId, compte, rang, salleAttente);
+                evenements.acheteurEntre(spectacleId, compte, rang, salleAttente, maintenant);
             } else {
-                evenements.entreeEnDouble(spectacleId, compte); // deux demandes simultanées du même compte
+                evenements.entreeEnDouble(spectacleId, compte, maintenant); // deux demandes simultanées du même compte
             }
         } else {
-            evenements.entreeEnDouble(spectacleId, compte);
+            evenements.entreeEnDouble(spectacleId, compte, maintenant);
         }
         return place(vente, maintenant, files.position(spectacleId, compte).orElseThrow());
     }

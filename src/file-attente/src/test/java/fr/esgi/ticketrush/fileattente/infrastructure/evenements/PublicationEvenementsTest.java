@@ -8,7 +8,6 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -31,12 +30,12 @@ class PublicationEvenementsTest {
             return new CompletableFuture<>();
         });
         PublicationEvenements publication = new PublicationEvenements(kafka, JsonMapper.builder().build(),
-                "file-attente.evenements", Clock.systemUTC());
+                "file-attente.evenements");
         UUID vente = UUID.randomUUID();
 
         long debut = System.nanoTime();
         for (int i = 0; i < 3; i++) {
-            publication.acheteurAdmis(vente, "compte-" + i, i + 1, Instant.now().plusSeconds(600));
+            publication.acheteurAdmis(vente, "compte-" + i, i + 1, Instant.now().plusSeconds(600), Instant.now());
         }
         Duration duree = Duration.ofNanos(System.nanoTime() - debut);
 

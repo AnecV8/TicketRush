@@ -1,6 +1,5 @@
 package fr.esgi.ticketrush.fileattente.infrastructure.evenements;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,41 +33,39 @@ class PublicationEvenements implements EvenementsFile {
     private final KafkaTemplate<String, String> kafka;
     private final JsonMapper json;
     private final String topic;
-    private final Clock horloge;
     private final ExecutorService envoi = Executors.newSingleThreadExecutor();
 
     PublicationEvenements(KafkaTemplate<String, String> kafka, JsonMapper json,
-                          @Value("${ticketrush.file-attente.topic}") String topic, Clock horloge) {
+                          @Value("${ticketrush.file-attente.topic}") String topic) {
         this.kafka = kafka;
         this.json = json;
         this.topic = topic;
-        this.horloge = horloge;
     }
 
     @Override
-    public void acheteurEntre(UUID spectacleId, String compte, double rang, boolean salleAttente) {
-        publier("AcheteurEntreDansLaFile", spectacleId, Map.of(
+    public void acheteurEntre(UUID spectacleId, String compte, double rang, boolean salleAttente, Instant moment) {
+        publier("AcheteurEntreDansLaFile", spectacleId, moment, Map.of(
                 "spectacleId", spectacleId.toString(), "compteId", compte, "rang", rang, "salleAttente", salleAttente));
     }
 
     @Override
-    public void entreeEnDouble(UUID spectacleId, String compte) {
-        publier("EntreeEnDoubleRamenee", spectacleId, Map.of("spectacleId", spectacleId.toString(), "compteId", compte));
+    public void entreeEnDouble(UUID spectacleId, String compte, Instant moment) {
+        publier("EntreeEnDoubleRamenee", spectacleId, moment, Map.of("spectacleId", spectacleId.toString(), "compteId", compte));
     }
 
     @Override
-    public void acheteurAdmis(UUID spectacleId, String compte, double rang, Instant admisJusqua) {
-        publier("AcheteurAdmis", spectacleId, Map.of(
+    public void acheteurAdmis(UUID spectacleId, String compte, double rang, Instant admisJusqua, Instant moment) {
+        publier("AcheteurAdmis", spectacleId, moment, Map.of(
                 "spectacleId", spectacleId.toString(), "compteId", compte, "rang", rang, "admisJusqua", admisJusqua.toString()));
     }
 
-    private void publier(String type, UUID spectacleId, Map<String, Object> data) {
+    private void publier(String type, UUID spectacleId, Instant moment, Map<String, Object> data) {
         Map<String, Object> enveloppe = new LinkedHashMap<>();
         enveloppe.put("id", UUID.randomUUID().toString());
         enveloppe.put("type", type);
         enveloppe.put("version", 1);
         enveloppe.put("source", "file-attente");
-        enveloppe.put("time", horloge.instant().toString());
+        enveloppe.put("time", moment.toString());
         enveloppe.put("data", data);
         String message = json.writeValueAsString(enveloppe);
         envoi.execute(() -> {

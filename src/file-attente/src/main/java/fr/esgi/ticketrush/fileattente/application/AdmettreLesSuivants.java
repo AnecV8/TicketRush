@@ -18,7 +18,8 @@ import fr.esgi.ticketrush.fileattente.domaine.Vente;
 @Service
 public class AdmettreLesSuivants {
 
-    private static final Duration TOUR = Duration.ofMillis(900);
+    /** Au plus 10 s de verrou si l'instance tombe pendant un tour ; sinon il est rendu dès la fin du tour. */
+    private static final Duration TOUR = Duration.ofSeconds(10);
 
     private final Files files;
     private final EvenementsFile evenements;
@@ -50,13 +51,19 @@ public class AdmettreLesSuivants {
             // Le jeton est enregistré AVANT de retirer le compte de la file : à aucun moment l'acheteur n'est ni dans
             // la file ni admis. S'il revient entre les deux, l'entrée lui rend son jeton ; si l'instance tombe entre
             // les deux, il reste en tête de file et sera admis au tour suivant.
-            Instant expiration = maintenant.plus(validiteJeton);
-            for (EnTete enTete : files.premiers(spectacleId, debitParSeconde)) {
-                String compte = enTete.compte();
-                files.admettre(spectacleId, compte, signature.signer(compte, spectacleId, maintenant, expiration), validiteJeton);
-                files.retirer(spectacleId, compte);
-                evenements.acheteurAdmis(spectacleId, compte, enTete.rang(), expiration);
-                admis++;
+            // Le verrou est tenu pendant tout le tour : deux tours en même temps liraient les mêmes premiers de la
+            // file et les admettraient deux fois (vu au test de charge de Q12, quand un tour a duré plus d'1 s).
+            try {
+                Instant expiration = maintenant.plus(validiteJeton);
+                for (EnTete enTete : files.premiers(spectacleId, debitParSeconde)) {
+                    String compte = enTete.compte();
+                    files.admettre(spectacleId, compte, signature.signer(compte, spectacleId, maintenant, expiration), validiteJeton);
+                    files.retirer(spectacleId, compte);
+                    evenements.acheteurAdmis(spectacleId, compte, enTete.rang(), expiration, maintenant);
+                    admis++;
+                }
+            } finally {
+                files.rendreLeTourAdmission(spectacleId);
             }
         }
         return admis;

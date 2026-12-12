@@ -26,8 +26,13 @@ public interface Files {
 
     Set<UUID> ventes();
 
-    /** Verrou d'une seconde : une seule instance admet pour une vente donnée, même si le service est lancé plusieurs fois. */
+    /**
+     * Verrou du tour d'admission d'une vente : un seul tour à la fois, même avec plusieurs instances. La durée ne sert
+     * que si l'instance tombe pendant le tour ; sinon le verrou est rendu à la fin du tour.
+     */
     boolean prendreLeTourAdmission(UUID spectacleId, Duration duree);
+
+    void rendreLeTourAdmission(UUID spectacleId);
 
     /** Lit les n premiers de la file avec leur rang, dans l'ordre, sans les retirer (ZRANGE WITHSCORES). */
     List<EnTete> premiers(UUID spectacleId, int n);

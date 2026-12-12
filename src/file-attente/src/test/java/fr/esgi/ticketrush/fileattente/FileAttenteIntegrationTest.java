@@ -199,13 +199,32 @@ class FileAttenteIntegrationTest {
     void chaque_fait_de_la_file_est_publie_avec_le_rang() throws Exception {
         UUID id = vente(Duration.ofMinutes(-1));
         mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
-        verify(evenements).acheteurEntre(id, "alice", 1.0, false);
+        verify(evenements).acheteurEntre(eq(id), eq("alice"), eq(1.0), eq(false), any());
 
         mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
-        verify(evenements).entreeEnDouble(id, "alice");
+        verify(evenements).entreeEnDouble(eq(id), eq("alice"), any());
 
         admission.admettre();
-        verify(evenements).acheteurAdmis(eq(id), eq("alice"), eq(1.0), any());
+        verify(evenements).acheteurAdmis(eq(id), eq("alice"), eq(1.0), any(), any());
+    }
+
+    @Test
+    void un_tour_ne_commence_pas_tant_qu_un_autre_tour_tient_le_verrou() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+
+        // Un autre tour (autre instance, ou tour précédent encore en cours) tient le verrou : personne n'est admis deux fois.
+        // (On vérifie Alice elle-même : admettre() parcourt aussi les ventes laissées par les autres tests.)
+        assertThat(files.prendreLeTourAdmission(id, Duration.ofSeconds(10))).isTrue();
+        admission.admettre();
+        assertThat(files.jetonAdmission(id, "alice")).isEmpty();
+
+        files.rendreLeTourAdmission(id);
+        admission.admettre();
+        assertThat(files.jetonAdmission(id, "alice")).isPresent();
+        // Le verrou a été rendu à la fin du tour : le tour suivant peut le prendre.
+        assertThat(files.prendreLeTourAdmission(id, Duration.ofSeconds(10))).isTrue();
+        files.rendreLeTourAdmission(id);
     }
 
     @Test
