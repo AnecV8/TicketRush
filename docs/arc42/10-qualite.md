@@ -104,6 +104,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Réponse** : chaque acheteur reçoit une position et un temps d'attente estimé ; la réservation ne reçoit que le débit d'admission fixé, pas le pic
 - **Mesure** : position et temps d'attente affichés en moins de 2 s (p95), moins de 1 % d'erreurs serveur, aucun service ne redémarre
 - **Remarque** : une vraie mise en vente attire plusieurs centaines de milliers de personnes. 50 000 est ce qu'un seul poste peut simuler (contrainte T2) ; la file étant sans état dans le service (état dans Redis), on monte en charge en ajoutant des instances.
+- **Résultat mesuré** (12/12/2026, un seul poste partagé, services limités à 512 Mo) : ❌ non atteint. Le poste tient **8 000 arrivées par minute** (p95 de 117 ms, 0 % d'erreur). À 50 000 par minute, la passerelle sature : p95 de 15,4 s, 13 540 acheteurs servis dans la minute, mais 0 % d'erreur et aucun redémarrage. La file d'attente seule n'est pas le goulot. Détail et méthode : [`load-tests/`](../../load-tests/README.md), [ADR 0008](../adr/0008-technologie-passerelle.md).
 
 ### Q5 — Requête sans jeton valide
 - **Source** : client HTTP sans jeton, avec un jeton expiré ou signé par une autre clé
