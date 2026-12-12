@@ -26,12 +26,23 @@ spring:
       # Taille et attente des lots : point de sensibilité de l'ADR 0007, à ajuster avec k6.
       max-poll-records: 500
       fetch-max-wait: 500ms
+      properties:
+        # Ne jamais créer un topic en s'y abonnant : c'est à son producteur de le créer, avec ses partitions.
+        # Sinon, si l'analytique démarre avant le catalogue, Redpanda crée catalogue.evenements avec 1 partition.
+        allow.auto.create.topics: false
+        # Voir vite un topic créé ou agrandi après le démarrage (5 min par défaut).
+        metadata.max.age.ms: 10000
 
 ticketrush:
   analytique:
     topics:
       catalogue: catalogue.evenements
       reservation: reservation.evenements
+  # Vérification du jeton d'accès (ADR 0006), comme à la passerelle.
+  securite:
+    jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}
+    emetteur: ${TICKETRUSH_EMETTEUR:http://localhost:8180/realms/ticketrush}
+    audience: ticketrush-api
 
 server:
   port: 8080
