@@ -116,6 +116,20 @@ services:
       observabilite:
         condition: service_started
 
+  analytique:
+    build: ./src/analytique
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: analytique
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      observabilite:
+        condition: service_started
+
   gabarit:
     build: ./src/gabarit-service
     profiles: [gabarit]
