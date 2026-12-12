@@ -49,7 +49,7 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 - Vérification de Q9 : pendant le test de charge, on arrête le conteneur `analytique`, on le relance, on attend que son retard revienne à zéro (`rpk group describe analytique`), puis un script compare les places vendues par spectacle avec celles de la base de la réservation.
 
 ### 4. Tableau de bord : SSE à travers la passerelle
-- L'application web ouvre un flux SSE par spectacle suivi, en passant par la passerelle comme tout appel à l'API (ADR 0006).
+- L'application web ouvre un flux SSE par spectacle suivi, en passant par la passerelle comme tout appel à l'API ([ADR 0006](0006-securite-oidc-jetons-signes.md)).
 - Le jeton d'accès part dans l'en-tête `Authorization`, jamais dans l'URL, qui finit dans les journaux. L'API `EventSource` du navigateur ne permet pas d'ajouter cet en-tête : le frontend lit donc le flux avec `fetch`.
 - Le service vérifie le rôle `organisateur` et ferme le flux à l'expiration du jeton (`exp`) : le frontend le rouvre avec le jeton renouvelé, et une connexion ne survit jamais à son jeton.
 - Chaque message est un instantané complet des agrégats du spectacle, pas un incrément : après une coupure, le premier message suffit à remettre l'écran à jour.
