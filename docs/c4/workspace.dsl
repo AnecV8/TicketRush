@@ -8,7 +8,7 @@ workspace "TicketRush" {
       catalogue = container "Catalogue" "Spectacles, salles et places, lecture séparée de l'écriture (CQRS)" "Java, Spring Boot"
       fileAttente = container "File d'attente" "Donne une position à chaque acheteur, l'admet au débit fixé et signe son jeton d'admission" "Java, Spring Boot"
       reservation = container "Réservation et paiement" "Réserve les places, conduit la saga de paiement" "Java, Spring Boot"
-      analytique = container "Analytique temps réel" "Agrège le flux des ventes pour le tableau de bord" "Java, Spring Boot"
+      analytique = container "Analytique temps réel" "Agrège les ventes et la file d'attente, pousse le tableau de bord en SSE (ADR 0007)" "Java, Spring Boot"
       postgres = container "PostgreSQL" "Un schéma par service" "PostgreSQL 16" "Base"
       redis = container "Redis" "File d'attente et blocages temporaires de places" "Redis 7" "Base"
       redpanda = container "Redpanda" "Bus d'événements, un topic par contexte (ADR 0001)" "Protocole Kafka" "Bus"
@@ -33,11 +33,12 @@ workspace "TicketRush" {
     passerelle -> catalogue "Route" "HTTP"
     passerelle -> fileAttente "Route" "HTTP"
     passerelle -> reservation "Route" "HTTP"
-    passerelle -> analytique "Route" "HTTP"
+    passerelle -> analytique "Route, dont le flux SSE du tableau de bord" "HTTP, SSE"
 
     catalogue -> postgres "Lit et écrit" "JDBC"
     fileAttente -> redis "Lit et écrit" "RESP"
     reservation -> postgres "Lit et écrit, outbox" "JDBC"
+    analytique -> postgres "Lit et écrit ses agrégats" "JDBC"
     reservation -> redis "Bloque les places" "RESP"
     reservation -> paiement "Débite le client" "HTTPS"
 
