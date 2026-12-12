@@ -28,6 +28,8 @@ workspace "TicketRush" {
     passerelle -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     catalogue -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     fileAttente -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
+    reservation -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
+    analytique -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     passerelle -> catalogue "Route" "HTTP"
     passerelle -> fileAttente "Route" "HTTP"
     passerelle -> reservation "Route" "HTTP"
