@@ -1,34 +1,31 @@
-# Gabarit de service
+# File d'attente
 
-Point de départ commun des services Java de TicketRush ([ADR 0003](../../docs/adr/0003-stack-technique.md)) : Spring Boot, agent OpenTelemetry, healthcheck et fonction de fitness ArchUnit.
+Salle d'attente virtuelle des ventes ([ADR 0010](../../docs/adr/0010-file-attente.md)) : elle range les acheteurs, les admet à débit fixe et leur remet un jeton d'admission signé ([ADR 0006](../../docs/adr/0006-securite-oidc-jetons-signes.md)). Créée à partir du [gabarit de service](../gabarit-service/README.md).
 
-## Contenu
+## API (rôle `acheteur`)
 
-| Élément                      | Rôle                                                                                     |
-|------------------------------|------------------------------------------------------------------------------------------|
-| `domaine/`                   | Objets métier en Java pur, sans Spring                                                   |
-| `application/`               | Cas d'utilisation                                                                        |
-| `infrastructure/`            | Adaptateurs : web, base, Kafka                                                           |
-| `ArchitectureTest`           | Vérifie le sens des dépendances entre ces paquets (Q10), lancé par `mvn verify` et en CI |
-| `Dockerfile`                 | Image avec l'agent OpenTelemetry, configuré par les variables `OTEL_*` (section 8)       |
-| `/actuator/health/readiness` | Sonde utilisée par le healthcheck Docker                                                 |
+| Requête                                               | Réponse                                                           |
+|-------------------------------------------------------|-------------------------------------------------------------------|
+| `POST /api/file-attente/ventes/{spectacleId}/entree`  | Sa place : étape, position, attente estimée, ou jeton d'admission |
+| `GET /api/file-attente/ventes/{spectacleId}/position` | Idem, ou 404 si l'acheteur n'est pas entré                        |
 
-## Lancer le gabarit
+Erreurs : 404 si la vente est inconnue, 409 si la salle d'attente n'est pas encore ouverte.
 
-```powershell
-mvn verify
-docker compose up -d --build --wait gabarit
-curl.exe http://localhost:8099/api/gabarit/ping
-```
+## Règles
 
-Dans Grafana (http://localhost:3000), Explore → Tempo, service `gabarit` : la trace de la requête apparaît.
+| Moment                            | Règle                                                                  |
+|-----------------------------------|------------------------------------------------------------------------|
+| Plus de 15 min avant l'ouverture  | Entrée refusée (409)                                                   |
+| Dans les 15 min avant l'ouverture | Salle d'attente : tirage au sort à l'ouverture, pas encore de position |
+| Après l'ouverture                 | Ordre d'arrivée (Q12)                                                  |
+| Toujours                          | Un compte = une position, même s'il entre plusieurs fois (Q13)         |
 
-## Créer un service à partir du gabarit
+Chaque seconde, les N premiers de chaque vente ouverte sont admis (`TICKETRUSH_DEBIT_ADMISSION`, 50 par défaut). Un acheteur admis reçoit un jeton d'admission ES256 valable 10 minutes, qui contient son compte (`sub`), la vente (`vente`) et un identifiant unique (`jti`). La clé publique de vérification est [`admission-test.public.jwk.json`](src/main/resources/admission-test.public.jwk.json) ; la paire de clés est une clé de test (dette D16).
 
-1. Copier `src/gabarit-service` vers `src/<module>`, par exemple `src/reservation`.
-2. Dans `pom.xml`, changer `artifactId`, `name` et `description`.
-3. Renommer le paquet `fr.esgi.ticketrush.gabarit` en `fr.esgi.ticketrush.<module>` et `GabaritApplication` en `<Module>Application` (IntelliJ : Refactor → Rename).
-4. Dans `application.yaml`, changer `spring.application.name`.
-5. Remplacer l'exemple `ping` par le code du module, en gardant `ArchitectureTest`.
-6. Dans `docker-compose.yml`, copier le bloc `gabarit` : retirer `profiles`, changer `build`, `OTEL_SERVICE_NAME` et le port hôte.
-7. Dans `.github/workflows/ci.yml`, ajouter le dossier du module dans `matrix.service`.
+## Événements
+
+La file lit `VenteProgrammee` sur `catalogue.evenements` pour connaître les ventes et leur heure d'ouverture (relation R2 de la [carte de contexte](../../docs/domaine/carte-de-contexte.md)).
+
+## Tests
+
+`mvn verify` lance les tests du domaine, ArchUnit, et des tests d'intégration avec un vrai Redis et un vrai Redpanda (Testcontainers : Docker doit tourner).
