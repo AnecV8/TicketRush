@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import fr.esgi.ticketrush.analytique.domaine.Evenement;
+import fr.esgi.ticketrush.analytique.domaine.MouvementsFile;
 import fr.esgi.ticketrush.analytique.domaine.Ventes;
 
 /** Port de stockage des agrégats, dans le schéma analytique (ADR 0007). Toujours appelé dans une transaction. */
@@ -20,6 +21,8 @@ public interface Projections {
     void enregistrerSpectacle(Evenement.VenteProgrammee vente);
 
     void ajouterVentes(Ventes ventes);
+
+    void ajouterMouvementsFile(MouvementsFile mouvements);
 
     void rejeter(MessageLu.Rejete rejet);
 }

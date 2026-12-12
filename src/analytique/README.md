@@ -4,12 +4,13 @@ Agrégats des ventes en temps réel pour le tableau de bord des organisateurs ([
 
 ## Événements consommés
 
-| Topic                    | Événement utilisé                                                                      | Effet                                                         |
-|--------------------------|----------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| `catalogue.evenements`   | `VenteProgrammee` ([contrat](../../contrats/catalogue/VenteProgrammee.v1.schema.json)) | Copie de l'organisateur et du titre dans la table `spectacle` |
-| `reservation.evenements` | `VenteConfirmee` ([contrat](../../contrats/reservation/VenteConfirmee.v1.schema.json)) | Places et chiffre d'affaires, par catégorie et par minute     |
+| Topic                     | Événement utilisé                                                                                              | Effet                                                         |
+|---------------------------|----------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| `catalogue.evenements`    | `VenteProgrammee` ([contrat](../../contrats/catalogue/VenteProgrammee.v1.schema.json))                         | Copie de l'organisateur et du titre dans la table `spectacle` |
+| `reservation.evenements`  | `VenteConfirmee` ([contrat](../../contrats/reservation/VenteConfirmee.v1.schema.json))                         | Places et chiffre d'affaires, par catégorie et par minute     |
+| `file-attente.evenements` | `AcheteurEntreDansLaFile`, `EntreeEnDoubleRamenee`, `AcheteurAdmis` ([contrats](../../contrats/file-attente/)) | Entrées, entrées en double et admissions, par minute          |
 
-Les autres types sont ignorés (lecteur tolérant). La file d'attente (`file-attente.evenements`) viendra ensuite.
+Les autres types sont ignorés (lecteur tolérant). Des événements de la file, seuls le spectacle et l'heure sont gardés : ni compte, ni rang.
 
 ## Tableau de bord
 
@@ -17,7 +18,7 @@ Les autres types sont ignorés (lecteur tolérant). La file d'attente (`file-att
 |--------------------------------------------|------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
 | `GET /api/analytique/spectacles/{id}/flux` | Rôle `organisateur`, organisateur du spectacle | Flux SSE `text/event-stream` : un événement `tableau` à l'ouverture, puis à chaque changement ; 404 sinon |
 
-Chaque événement contient le titre, les totaux (places et montant en centimes), les ventes par catégorie et par minute. Chaque seconde, le service relit les agrégats des spectacles suivis et n'envoie un événement que s'ils ont changé. Le flux se ferme à l'expiration du jeton d'accès (`exp`) : le frontend le rouvre avec le jeton renouvelé. Le jeton part dans l'en-tête `Authorization`, donc le navigateur lit le flux avec `fetch` et non `EventSource` (ADR 0007, §4).
+Chaque événement contient le titre, les totaux (places et montant en centimes), les ventes par catégorie et par minute, et la file d'attente : entrées, entrées en double, admissions, acheteurs en attente (entrées moins admissions) et détail par minute. La file ne publie ni les abandons ni, pendant une panne de Redpanda, les événements qu'elle n'a pas pu envoyer : ses chiffres sont des minimums (ADR 0007). Chaque seconde, le service relit les agrégats des spectacles suivis et n'envoie un événement que s'ils ont changé. Le flux se ferme à l'expiration du jeton d'accès (`exp`) : le frontend le rouvre avec le jeton renouvelé. Le jeton part dans l'en-tête `Authorization`, donc le navigateur lit le flux avec `fetch` et non `EventSource` (ADR 0007, §4).
 
 ```powershell
 curl.exe -N -H "Authorization: Bearer $jeton" http://localhost:8080/api/analytique/spectacles/<id>/flux
@@ -41,7 +42,7 @@ curl.exe -N -H "Authorization: Bearer $jeton" http://localhost:8080/api/analytiq
 
 | Paquet           | Contenu                                                                                               |
 |------------------|-------------------------------------------------------------------------------------------------------|
-| `domaine`        | Événements utiles, sommes des ventes d'un lot (`Ventes`), `Tableau` (Java pur)                        |
+| `domaine`        | Événements utiles, sommes d'un lot (`Ventes`, `MouvementsFile`), `Tableau` (Java pur)                 |
 | `application`    | Cas d'utilisation `TraiterLot` et `ConsulterTableau`, ports `Projections` et `LectureTableaux`        |
 | `infrastructure` | Écoute Kafka par lots, lecteur tolérant, PostgreSQL (schéma `analytique`, Flyway), sécurité, flux SSE |
 

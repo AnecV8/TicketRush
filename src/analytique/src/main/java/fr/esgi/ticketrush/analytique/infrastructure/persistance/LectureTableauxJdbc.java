@@ -40,6 +40,11 @@ class LectureTableauxJdbc implements LectureTableaux {
                 WHERE spectacle_id = ? ORDER BY minute
                 """, (ligne, numero) -> new Tableau.Minute(ligne.getTimestamp(1).toInstant(), ligne.getLong(2), ligne.getLong(3)),
                 spectacleId);
-        return Tableau.de(spectacleId, titre, parCategorie, parMinute);
+        List<Tableau.MinuteFile> file = jdbc.query("""
+                SELECT minute, entrees, doublons, admis FROM file_par_minute
+                WHERE spectacle_id = ? ORDER BY minute
+                """, (ligne, numero) -> new Tableau.MinuteFile(ligne.getTimestamp(1).toInstant(), ligne.getLong(2),
+                ligne.getLong(3), ligne.getLong(4)), spectacleId);
+        return Tableau.de(spectacleId, titre, parCategorie, parMinute, file);
     }
 }
