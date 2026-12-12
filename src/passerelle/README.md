@@ -24,7 +24,16 @@ L'adresse de chaque service se change par variable d'environnement (`TICKETRUSH_
 
 Chaque refus est journalisé avec son motif (`absent`, `expire`, `signature`, `audience`, `autre`), jamais avec le jeton, et compté dans la métrique `ticketrush.securite.refus` (Q13).
 
-La vérification du jeton d'admission sera ajoutée avec le service de file d'attente, qui l'émet.
+## Jeton d'admission
+
+Une demande de réservation (toute requête non-GET sur `/api/reservations/**`) doit aussi porter l'en-tête `Jeton-Admission`, reçu de la file d'attente ([ADR 0010](../../docs/adr/0010-file-attente.md)). La passerelle le vérifie avec la **clé publique** de la file seulement ([ADR 0006](../../docs/adr/0006-securite-oidc-jetons-signes.md)) :
+
+| Cas                                                                       | Réponse                                        | Réservation appelée ?               |
+|---------------------------------------------------------------------------|------------------------------------------------|-------------------------------------|
+| Jeton d'admission absent, expiré, mal signé, ou émis pour un autre compte | 403, au format Problem Details                 | Non (Q12, Q13)                      |
+| Jeton d'admission valide                                                  | Réponse du service, les deux jetons retransmis | Oui, et elle vérifie aussi la vente |
+
+Les refus sont comptés dans `ticketrush.securite.refus` avec un motif `admission-…`. La clé publique est donnée par `TICKETRUSH_CLE_ADMISSION_PUBLIQUE` ; par défaut, c'est la clé de test du dépôt.
 
 ## Lancer la passerelle
 
