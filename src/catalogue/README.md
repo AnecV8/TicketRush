@@ -4,11 +4,11 @@ Spectacles et places mis en vente. Créé à partir du [gabarit de service](../g
 
 ## API
 
-| Requête                                 | Accès                   | Réponse                                             |
-|-----------------------------------------|-------------------------|-----------------------------------------------------|
-| `POST /api/catalogue/spectacles`        | Rôle `organisateur`     | 201 et l'`id` du spectacle ; 400 si une règle est violée |
-| `GET /api/catalogue/spectacles`         | Public                  | Spectacles à venir, résumés par catégorie           |
-| `GET /api/catalogue/spectacles/{id}`    | Public                  | Un spectacle, ou 404                                |
+| Requête                              | Accès               | Réponse                                                  |
+|--------------------------------------|---------------------|----------------------------------------------------------|
+| `POST /api/catalogue/spectacles`     | Rôle `organisateur` | 201 et l'`id` du spectacle ; 400 si une règle est violée |
+| `GET /api/catalogue/spectacles`      | Public              | Spectacles à venir, résumés par catégorie                |
+| `GET /api/catalogue/spectacles/{id}` | Public              | Un spectacle, ou 404                                     |
 
 Exemple de programmation :
 
@@ -29,11 +29,11 @@ Règles : l'ouverture de la vente est dans le futur et avant le début du specta
 
 ## Code
 
-| Paquet            | Contenu                                                                    |
-|-------------------|----------------------------------------------------------------------------|
-| `domaine`         | Agrégat `Spectacle` et ses règles, événement `VenteProgrammee` (Java pur) |
-| `application`     | Cas d'utilisation `ProgrammerSpectacle` et `ConsulterCatalogue`, ports    |
-| `infrastructure`  | API web, sécurité, PostgreSQL (schéma `catalogue`, Flyway), boîte d'envoi et relais vers Redpanda |
+| Paquet           | Contenu                                                                                           |
+|------------------|---------------------------------------------------------------------------------------------------|
+| `domaine`        | Agrégat `Spectacle` et ses règles, événement `VenteProgrammee` (Java pur)                         |
+| `application`    | Cas d'utilisation `ProgrammerSpectacle` et `ConsulterCatalogue`, ports                            |
+| `infrastructure` | API web, sécurité, PostgreSQL (schéma `catalogue`, Flyway), boîte d'envoi et relais vers Redpanda |
 
 ## Tests
 

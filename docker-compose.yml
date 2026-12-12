@@ -85,7 +85,6 @@ services:
     environment:
       <<: *otel-env
       OTEL_SERVICE_NAME: catalogue
-    ports: ["8091:8080"]
     mem_limit: 512m
     depends_on:
       postgres:

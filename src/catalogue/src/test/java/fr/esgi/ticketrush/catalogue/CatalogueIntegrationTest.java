@@ -25,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -33,6 +34,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.redpanda.RedpandaContainer;
 
+import fr.esgi.ticketrush.catalogue.application.ProgrammerSpectacle;
+import fr.esgi.ticketrush.catalogue.domaine.CategorieDePlaces;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Scope;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -58,6 +66,12 @@ class CatalogueIntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    ProgrammerSpectacle programmer;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     static final String ORGANISATEUR = UUID.randomUUID().toString();
 
@@ -129,6 +143,20 @@ class CatalogueIntegrationTest {
     @Test
     void spectacle_inconnu_404() throws Exception {
         mvc.perform(get("/api/catalogue/spectacles/" + UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void la_boite_envoi_garde_le_contexte_de_trace_de_la_requete() {
+        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        Span requete = Span.wrap(SpanContext.create(traceId, "00f067aa0ba902b7", TraceFlags.getSampled(), TraceState.getDefault()));
+        Instant ouverture = Instant.now().plus(Duration.ofDays(3));
+        UUID id;
+        try (Scope portee = requete.makeCurrent()) {
+            id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.randomUUID(), "Trace", "Lyon", ouverture.plus(Duration.ofDays(1)),
+                    ouverture, "EUR", List.of(new CategorieDePlaces("fosse", 1000, 1))));
+        }
+        String traceparent = jdbc.queryForObject("SELECT traceparent FROM boite_envoi WHERE cle = ?", String.class, id.toString());
+        assertThat(traceparent).isEqualTo("00-" + traceId + "-00f067aa0ba902b7-01");
     }
 
     private static ConsumerRecord<String, String> lireUnMessage(String cle) {

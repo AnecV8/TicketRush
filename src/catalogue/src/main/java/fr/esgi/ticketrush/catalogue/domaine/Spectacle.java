@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  */
 public final class Spectacle {
 
-    /** Capacité maximale d'une vente (Q1). Le message VenteProgrammee reste alors sous 1 Mo (environ 620 Ko). */
+    /** Capacité maximale d'une vente (Q1). Au pire, le message VenteProgrammee fait alors environ 850 Ko, sous la limite de 1 Mio. */
     public static final int PLACES_MAX = 5_000;
 
     private static final int LONGUEUR_TEXTE_MAX = 200;

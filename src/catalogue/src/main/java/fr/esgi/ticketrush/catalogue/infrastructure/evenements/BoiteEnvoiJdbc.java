@@ -1,5 +1,6 @@
 package fr.esgi.ticketrush.catalogue.infrastructure.evenements;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -9,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import fr.esgi.ticketrush.catalogue.application.BoiteEnvoi;
 import fr.esgi.ticketrush.catalogue.domaine.VenteProgrammee;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -53,7 +56,14 @@ class BoiteEnvoiJdbc implements BoiteEnvoi {
         enveloppe.put("time", evenement.programmeeLe().toString());
         enveloppe.put("data", data);
 
-        jdbc.update("INSERT INTO boite_envoi (id, cle, type, contenu) VALUES (?, ?, ?, ?)",
-                id, evenement.spectacleId().toString(), "VenteProgrammee", json.writeValueAsString(enveloppe));
+        jdbc.update("INSERT INTO boite_envoi (id, cle, type, contenu, traceparent) VALUES (?, ?, ?, ?, ?)",
+                id, evenement.spectacleId().toString(), "VenteProgrammee", json.writeValueAsString(enveloppe), traceparentCourant());
+    }
+
+    /** Contexte de trace de la requête en cours, au format W3C (null hors trace, par exemple dans les tests). */
+    static String traceparentCourant() {
+        Map<String, String> entetes = new HashMap<>();
+        W3CTraceContextPropagator.getInstance().inject(Context.current(), entetes, Map::put);
+        return entetes.get("traceparent");
     }
 }

@@ -25,12 +25,14 @@ CREATE INDEX place_par_spectacle ON place (spectacle_id, categorie);
 
 -- Boîte d'envoi (outbox, ADR 0009) : écrite dans la même transaction que le spectacle, vidée par le relais.
 CREATE TABLE boite_envoi (
-    id        uuid        PRIMARY KEY,
-    cle       varchar(64) NOT NULL,
-    type      varchar(60) NOT NULL,
-    contenu   text        NOT NULL,
-    cree_le   timestamptz NOT NULL DEFAULT now(),
-    publie_le timestamptz
+    id          uuid        PRIMARY KEY,
+    cle         varchar(64) NOT NULL,
+    type        varchar(60) NOT NULL,
+    contenu     text        NOT NULL,
+    -- Contexte de trace W3C de la requête d'origine (section 8) : la trace continue jusqu'aux consommateurs.
+    traceparent varchar(55),
+    cree_le     timestamptz NOT NULL DEFAULT now(),
+    publie_le   timestamptz
 );
 
 CREATE INDEX boite_envoi_a_publier ON boite_envoi (cree_le) WHERE publie_le IS NULL;
