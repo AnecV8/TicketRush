@@ -4,9 +4,14 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import jakarta.servlet.DispatcherType;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,7 +23,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.ECKey;
 
 /**
  * Vérification du jeton d'accès à la passerelle (ADR 0006) : une requête sans jeton valide est refusée en 401
@@ -28,7 +37,8 @@ import org.springframework.security.web.SecurityFilterChain;
 class ConfigurationSecurite {
 
     @Bean
-    SecurityFilterChain filtreSecurite(HttpSecurity http, PointEntreeRefus pointEntree) throws Exception {
+    SecurityFilterChain filtreSecurite(HttpSecurity http, PointEntreeRefus pointEntree,
+                                       @Value("${ticketrush.securite.cle-admission-publique}") Resource cleAdmission) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable()) // API sans cookie de session : jeton porteur à chaque requête
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -43,7 +53,14 @@ class ConfigurationSecurite {
                         .jwt(withDefaults())
                         .authenticationEntryPoint(pointEntree))
                 .exceptionHandling(erreurs -> erreurs.authenticationEntryPoint(pointEntree))
+                // Après la vérification du jeton d'accès : le compte est alors connu (ADR 0006, ADR 0010).
+                .addFilterAfter(new FiltreJetonAdmission(lireCle(cleAdmission)), BearerTokenAuthenticationFilter.class)
                 .build();
+    }
+
+    /** Clé publique de la file d'attente, donnée par configuration au démarrage (ADR 0006). */
+    private static ECKey lireCle(Resource fichier) throws IOException, ParseException, JOSEException {
+        return ECKey.parse(fichier.getContentAsString(StandardCharsets.UTF_8)).toPublicJWK();
     }
 
     /**
