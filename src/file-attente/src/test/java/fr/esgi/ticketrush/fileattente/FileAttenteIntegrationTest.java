@@ -1,6 +1,9 @@
 package fr.esgi.ticketrush.fileattente;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,6 +22,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.containers.GenericContainer;
@@ -30,15 +34,17 @@ import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jwt.SignedJWT;
 
 import fr.esgi.ticketrush.fileattente.application.AdmettreLesSuivants;
+import fr.esgi.ticketrush.fileattente.application.EvenementsFile;
 import fr.esgi.ticketrush.fileattente.application.Files;
 import fr.esgi.ticketrush.fileattente.domaine.Vente;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Le service avec un vrai Redis (Testcontainers, même image que docker-compose). Jeton simulé par spring-security-test. */
 // Admission déclenchée à la main dans les tests, avec un débit de 2 acheteurs par tour.
-// Pas de Redpanda ici : le consommateur Kafka ne démarre pas (il est testé dans EcouteCatalogueIntegrationTest).
+// Pas de Redpanda ici : le consommateur Kafka ne démarre pas, et la publication est remplacée par un faux
+// (tous deux sont testés avec un vrai Redpanda dans EcouteCatalogueIntegrationTest).
 @SpringBootTest(properties = {"ticketrush.file-attente.admission-automatique=false", "ticketrush.file-attente.debit-par-seconde=2",
-        "spring.kafka.listener.auto-startup=false"})
+        "spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class FileAttenteIntegrationTest {
@@ -58,6 +64,9 @@ class FileAttenteIntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @MockitoBean
+    EvenementsFile evenements;
 
     static RequestPostProcessor acheteur(String compte) {
         return jwt().jwt(j -> j.subject(compte)).authorities(new SimpleGrantedAuthority("ROLE_acheteur"));
@@ -184,6 +193,19 @@ class FileAttenteIntegrationTest {
         // Alice n'a pas été remise en fin de file : Bob reste 2e, derrière elle.
         mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("bob")))
                 .andExpect(jsonPath("$.position").value(2));
+    }
+
+    @Test
+    void chaque_fait_de_la_file_est_publie_avec_le_rang() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+        verify(evenements).acheteurEntre(id, "alice", 1.0, false);
+
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+        verify(evenements).entreeEnDouble(id, "alice");
+
+        admission.admettre();
+        verify(evenements).acheteurAdmis(eq(id), eq("alice"), eq(1.0), any());
     }
 
     @Test

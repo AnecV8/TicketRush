@@ -14,7 +14,7 @@ Infrastructure :
 | `redis`         | `redis:7.4`                      | Stockage en mémoire, usage précisé par les ADR des modules            | 6379             | `redis-cli ping`                       | Aucune                                                               |
 | `redpanda`      | `redpandadata/redpanda:v24.2.7`  | Bus d'événements compatible Kafka (ADR 0001)                          | 19092            | `rpk cluster health`                   | Aucune                                                               |
 | `keycloak`      | `quay.io/keycloak/keycloak:26.0` | Fournisseur d'identité (OIDC, ADR 0006)                               | 8180             | `/health/ready` (port de gestion 9000) | Aucune (base H2 interne) ; realm importé de `keycloak/` au démarrage |
-| `observabilite` | `grafana/otel-lgtm:0.8.1`        | Collecteur OpenTelemetry, Prometheus, Tempo, Loki, Grafana (ADR 0002) | 3000, 4317, 4318 | Aucun                                  | Aucune                                                               |
+| `observabilite` | `grafana/otel-lgtm:0.8.1`        | Collecteur OpenTelemetry, Prometheus, Tempo, Loki, Grafana (ADR 0002) | 3000, 4317, 4318 | Aucun                                  | Aucune ; tableaux de bord chargés de `observabilite/grafana/`        |
 
 Services applicatifs :
 
@@ -80,7 +80,7 @@ La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubunt
 | Infrastructure                                                                                   | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
 | Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
-Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue et de la file d'attente remplacent Keycloak par un faux serveur ou par des jetons de test. Or la passerelle et le catalogue dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
+Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue et de la file d'attente remplacent Keycloak par un faux serveur ou par des jetons de test. Or la passerelle, le catalogue et la file d'attente dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
 
 ## 7.5 Cible de production (hypothèse, non déployée)
 

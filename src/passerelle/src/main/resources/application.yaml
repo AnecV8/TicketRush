@@ -35,6 +35,8 @@ ticketrush:
     jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}
     emetteur: ${TICKETRUSH_EMETTEUR:http://localhost:8180/realms/ticketrush}
     audience: ticketrush-api
+    # Clé publique de la file d'attente pour vérifier le jeton d'admission (clé de test : dette D16).
+    cle-admission-publique: ${TICKETRUSH_CLE_ADMISSION_PUBLIQUE:classpath:admission-test.public.jwk.json}
 
 server:
   port: 8080
