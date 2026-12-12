@@ -3,7 +3,9 @@ spring:
     name: passerelle
   threads:
     virtual:
-      enabled: true
+      # Désactivés ici, contrairement au gabarit : mesuré avec k6, ils faisaient monter le p95 à 4,7 s dès
+      # 3 000 arrivées par minute, contre 33 ms avec le pool de threads de Tomcat (ADR 0008).
+      enabled: false
   cloud:
     gateway:
       server:
