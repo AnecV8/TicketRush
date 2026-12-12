@@ -75,9 +75,14 @@ class FilesRedis implements Files {
     }
 
     @Override
-    public List<String> retirerLesPremiers(UUID spectacleId, int n) {
-        var premiers = redis.opsForZSet().popMin(cleFile(spectacleId), n);
-        return premiers == null ? List.of() : premiers.stream().map(t -> t.getValue()).toList();
+    public List<String> premiers(UUID spectacleId, int n) {
+        var premiers = redis.opsForZSet().range(cleFile(spectacleId), 0, n - 1);
+        return premiers == null ? List.of() : List.copyOf(premiers);
+    }
+
+    @Override
+    public void retirer(UUID spectacleId, String compte) {
+        redis.opsForZSet().remove(cleFile(spectacleId), compte);
     }
 
     @Override

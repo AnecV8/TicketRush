@@ -171,6 +171,22 @@ class FileAttenteIntegrationTest {
     }
 
     @Test
+    void pendant_un_tour_d_admission_l_acheteur_qui_revient_recoit_son_jeton_sans_perdre_sa_place() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("bob")));
+        // État au milieu d'un tour : le jeton d'Alice est enregistré, mais elle n'est pas encore retirée de la file.
+        files.admettre(id, "alice", "jeton-de-test", Duration.ofMinutes(10));
+
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")))
+                .andExpect(jsonPath("$.jetonAdmission").value("jeton-de-test"))
+                .andExpect(jsonPath("$.position").doesNotExist());
+        // Alice n'a pas été remise en fin de file : Bob reste 2e, derrière elle.
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("bob")))
+                .andExpect(jsonPath("$.position").value(2));
+    }
+
+    @Test
     void personne_n_est_admis_avant_l_ouverture() throws Exception {
         UUID id = vente(Duration.ofMinutes(5));
         mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));

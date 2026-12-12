@@ -45,9 +45,13 @@ public class AdmettreLesSuivants {
             if (!ouverte || !files.prendreLeTourAdmission(spectacleId, TOUR)) {
                 continue;
             }
-            for (String compte : files.retirerLesPremiers(spectacleId, debitParSeconde)) {
+            // Le jeton est enregistré AVANT de retirer le compte de la file : à aucun moment l'acheteur n'est ni dans
+            // la file ni admis. S'il revient entre les deux, l'entrée lui rend son jeton ; si l'instance tombe entre
+            // les deux, il reste en tête de file et sera admis au tour suivant.
+            for (String compte : files.premiers(spectacleId, debitParSeconde)) {
                 files.admettre(spectacleId, compte,
                         signature.signer(compte, spectacleId, maintenant, maintenant.plus(validiteJeton)), validiteJeton);
+                files.retirer(spectacleId, compte);
                 admis++;
             }
         }

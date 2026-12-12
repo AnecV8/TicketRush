@@ -29,11 +29,14 @@ public interface Files {
     /** Verrou d'une seconde : une seule instance admet pour une vente donnée, même si le service est lancé plusieurs fois. */
     boolean prendreLeTourAdmission(UUID spectacleId, Duration duree);
 
-    /** Retire les n premiers de la file, dans l'ordre (ZPOPMIN). */
-    List<String> retirerLesPremiers(UUID spectacleId, int n);
+    /** Lit les n premiers de la file, dans l'ordre, sans les retirer (ZRANGE). */
+    List<String> premiers(UUID spectacleId, int n);
 
     /** Garde le jeton d'admission du compte pendant sa durée de validité. */
     void admettre(UUID spectacleId, String compte, String jetonAdmission, Duration validite);
+
+    /** Retire le compte de la file (ZREM), une fois son jeton d'admission enregistré. */
+    void retirer(UUID spectacleId, String compte);
 
     Optional<String> jetonAdmission(UUID spectacleId, String compte);
 }
