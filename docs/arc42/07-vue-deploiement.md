@@ -4,7 +4,7 @@ TicketRush tourne aujourd'hui dans deux environnements : le poste de développem
 
 ## 7.1 Environnement local
 
-Tout le système est décrit dans [`docker-compose.yml`](../../docker-compose.yml) et se lance en une commande. Les services applicatifs sont construits à partir de leur `Dockerfile` au premier lancement ; la file d'attente, la réservation et l'analytique y seront ajoutées de la même façon.
+Tout le système est décrit dans [`docker-compose.yml`](../../docker-compose.yml) et se lance en une commande. Les services applicatifs sont construits à partir de leur `Dockerfile` au premier lancement ; la réservation et l'analytique y seront ajoutées de la même façon.
 
 Infrastructure :
 
@@ -18,11 +18,12 @@ Infrastructure :
 
 Services applicatifs :
 
-| Service      | Construit depuis      | Rôle                                                                                 | Port hôte                                     | Démarre quand                                                                |
-|--------------|-----------------------|--------------------------------------------------------------------------------------|-----------------------------------------------|------------------------------------------------------------------------------|
-| `passerelle` | `src/passerelle`      | Seul point d'entrée HTTP, vérifie le jeton d'accès (ADR 0004, ADR 0008)              | 8080 (variable `TICKETRUSH_PASSERELLE_PORT`)  | `keycloak` est prêt                                                          |
-| `catalogue`  | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009) | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
-| `gabarit`    | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                          | 8099                                          | `observabilite` est démarré                                                  |
+| Service        | Construit depuis      | Rôle                                                                                                       | Port hôte                                     | Démarre quand                                                                |
+|----------------|-----------------------|------------------------------------------------------------------------------------------------------------|-----------------------------------------------|------------------------------------------------------------------------------|
+| `passerelle`   | `src/passerelle`      | Seul point d'entrée HTTP, vérifie le jeton d'accès (ADR 0004, ADR 0008)                                    | 8080 (variable `TICKETRUSH_PASSERELLE_PORT`)  | `keycloak` est prêt                                                          |
+| `catalogue`    | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009)                       | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
+| `file-attente` | `src/file-attente`    | File d'attente des ventes dans Redis, admission de N acheteurs par seconde et jeton d'admission (ADR 0010) | Aucun : joignable par la passerelle seulement | `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré    |
+| `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                | 8099                                          | `observabilite` est démarré                                                  |
 
 Chaque service applicatif a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL.
 
@@ -39,14 +40,15 @@ Redpanda expose deux adresses, car un client Kafka se reconnecte à l'adresse qu
 
 Les autres adresses utiles :
 
-| Usage                                    | Depuis un conteneur  | Depuis l'hôte           |
-|------------------------------------------|----------------------|-------------------------|
-| API de TicketRush (passerelle)           | `passerelle:8080`    | `http://localhost:8080` |
-| Catalogue, sans passer par la passerelle | `catalogue:8080`     | —                       |
-| Envoi de télémétrie OTLP (gRPC)          | `observabilite:4317` | `localhost:4317`        |
-| Envoi de télémétrie OTLP (HTTP)          | `observabilite:4318` | `localhost:4318`        |
-| Grafana                                  | —                    | `http://localhost:3000` |
-| Console Keycloak                         | `keycloak:8080`      | `http://localhost:8180` |
+| Usage                                         | Depuis un conteneur  | Depuis l'hôte           |
+|-----------------------------------------------|----------------------|-------------------------|
+| API de TicketRush (passerelle)                | `passerelle:8080`    | `http://localhost:8080` |
+| Catalogue, sans passer par la passerelle      | `catalogue:8080`     | —                       |
+| File d'attente, sans passer par la passerelle | `file-attente:8080`  | —                       |
+| Envoi de télémétrie OTLP (gRPC)               | `observabilite:4317` | `localhost:4317`        |
+| Envoi de télémétrie OTLP (HTTP)               | `observabilite:4318` | `localhost:4318`        |
+| Grafana                                       | —                    | `http://localhost:3000` |
+| Console Keycloak                              | `keycloak:8080`      | `http://localhost:8180` |
 
 Keycloak est publié sur le port 8180 pour laisser le port 8080 à la passerelle.
 
@@ -71,14 +73,14 @@ Keycloak n'annonce qu'une adresse publique, `http://localhost:8180` (`KC_HOSTNAM
 
 La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubuntu-latest`, à chaque pull request et à chaque fusion sur `main` :
 
-| Job                                                                              | Vérifications                                                                                                                     |
-|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| Documentation                                                                    | Liens internes des fichiers Markdown (lychee) et validité du modèle C4 (Structurizr)                                              |
-| Contrats d'événements                                                            | Exemples conformes à leur schéma, compatibilité avec les schémas de la branche cible ([section 8](08-concepts-transverses.md))    |
-| Infrastructure                                                                   | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
-| Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
+| Job                                                                                              | Vérifications                                                                                                                     |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| Documentation                                                                                    | Liens internes des fichiers Markdown (lychee) et validité du modèle C4 (Structurizr)                                              |
+| Contrats d'événements                                                                            | Exemples conformes à leur schéma, compatibilité avec les schémas de la branche cible ([section 8](08-concepts-transverses.md))    |
+| Infrastructure                                                                                   | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
+| Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
-Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle et du catalogue remplacent Keycloak par un faux serveur ou par des jetons de test. Or la passerelle et le catalogue dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
+Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue et de la file d'attente remplacent Keycloak par un faux serveur ou par des jetons de test. Or la passerelle et le catalogue dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
 
 ## 7.5 Cible de production (hypothèse, non déployée)
 

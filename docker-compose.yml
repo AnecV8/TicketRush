@@ -100,6 +100,22 @@ services:
       observabilite:
         condition: service_started
 
+  file-attente:
+    build: ./src/file-attente
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: file-attente
+    mem_limit: 512m
+    depends_on:
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      observabilite:
+        condition: service_started
+
   gabarit:
     build: ./src/gabarit-service
     profiles: [gabarit]
