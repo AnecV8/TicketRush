@@ -26,7 +26,7 @@ Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne do
 
 La file apprend l'existence d'une vente et son heure d'ouverture par l'événement `VenteProgrammee` du catalogue ([carte de contexte](../domaine/carte-de-contexte.md), R2).
 
-**Événements publiés** sur `file-attente.evenements` (R6, pour l'analytique) : `AcheteurEntreDansLaFile` (avec son rang), `EntreeEnDoubleRamenee` et `AcheteurAdmis` (avec son rang), décrits dans [l'Event Storming](../domaine/event-storming-acces.md). Leurs contrats sont dans [`contrats/file-attente/`](../../contrats/file-attente/). Clé = `spectacleId`, pour garder l'ordre d'une vente. L'envoi est **direct**, juste après l'écriture dans Redis, sans attendre la réponse de Redpanda (au plus 1 s de blocage).
+**Événements publiés** sur `file-attente.evenements` (R6, pour l'analytique) : `AcheteurEntreDansLaFile` (avec son rang), `EntreeEnDoubleRamenee` et `AcheteurAdmis` (avec son rang), décrits dans [l'Event Storming](../domaine/event-storming-acces.md). Leurs contrats sont dans [`contrats/file-attente/`](../../contrats/file-attente/). Clé = `spectacleId`, pour garder l'ordre d'une vente. L'envoi est **direct**, juste après l'écriture dans Redis, et confié à un fil d'envoi séparé : ni la requête de l'acheteur ni le tour d'admission n'attendent Redpanda, même s'il est injoignable. Le topic garde ses messages 7 jours, de quoi couvrir la vente et son analyse ([ADR 0007](0007-traitement-flux-analytique.md)).
 
 ## Alternatives écartées
 - **Ordre d'arrivée dès l'ouverture de la salle d'attente** : récompense les robots, qui arrivent toujours les premiers (H1).
