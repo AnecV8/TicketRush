@@ -34,7 +34,7 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 - Si le service tombe entre la transaction et l'offset, le lot est relu au redémarrage et tous ses `id` sont déjà connus : rien n'est compté deux fois. Les compteurs ont l'effet d'un traitement « exactement une fois », sans transaction Kafka.
 - Seuls les types utiles sont traités : `VenteConfirmee`, et les entrées, admissions, abandons et entrées en double de la file. Les autres types et les champs inconnus sont ignorés ([section 8](../arc42/08-concepts-transverses.md)).
 - Un événement illisible ou non conforme à son contrat est rangé, avec son contenu brut, dans la table `evenement_rejete` et journalisé en `ERROR` : il ne bloque pas la partition, et l'écart reste visible.
-- Les noms et le contenu des événements de la file sont ceux des contrats que le Basma publiera dans `contrats/file-attente/` : l'analytique s'y conforme (R6).
+- Les noms et le contenu des événements de la file sont ceux des contrats que Basma publiera dans `contrats/file-attente/` : l'analytique s'y conforme (R6).
 
 ### 2. État : des sommes par spectacle, datées par l'événement
 - Les agrégats sont des sommes par spectacle : places vendues et chiffre d'affaires par catégorie, ventes par minute, entrées, admissions, abandons et entrées en double.
