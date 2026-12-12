@@ -1,5 +1,6 @@
 package fr.esgi.ticketrush.fileattente;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -22,11 +25,18 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.jwk.ECKey;
+import com.nimbusds.jwt.SignedJWT;
+
+import fr.esgi.ticketrush.fileattente.application.AdmettreLesSuivants;
 import fr.esgi.ticketrush.fileattente.application.Files;
 import fr.esgi.ticketrush.fileattente.domaine.Vente;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Le service avec un vrai Redis (Testcontainers, même image que docker-compose). Jeton simulé par spring-security-test. */
-@SpringBootTest
+// Admission déclenchée à la main dans les tests, avec un débit de 2 acheteurs par tour.
+@SpringBootTest(properties = {"ticketrush.file-attente.admission-automatique=false", "ticketrush.file-attente.debit-par-seconde=2"})
 @AutoConfigureMockMvc
 @Testcontainers
 class FileAttenteIntegrationTest {
@@ -40,6 +50,12 @@ class FileAttenteIntegrationTest {
 
     @Autowired
     Files files;
+
+    @Autowired
+    AdmettreLesSuivants admission;
+
+    @Autowired
+    JsonMapper json;
 
     static RequestPostProcessor acheteur(String compte) {
         return jwt().jwt(j -> j.subject(compte)).authorities(new SimpleGrantedAuthority("ROLE_acheteur"));
@@ -108,5 +124,57 @@ class FileAttenteIntegrationTest {
         mvc.perform(post("/api/file-attente/ventes/" + id + "/entree")
                         .with(jwt().jwt(j -> j.subject("org")).authorities(new SimpleGrantedAuthority("ROLE_organisateur"))))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void chaque_tour_admet_les_N_premiers_avec_un_jeton_signe() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        for (String compte : new String[] {"alice", "bob", "carole"}) {
+            mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur(compte)));
+        }
+
+        admission.admettre();
+
+        String reponse = mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.position").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("bob")))
+                .andExpect(jsonPath("$.jetonAdmission").exists());
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("carole")))
+                .andExpect(jsonPath("$.position").value(1))
+                .andExpect(jsonPath("$.jetonAdmission").doesNotExist());
+
+        // Le jeton se vérifie avec la clé publique seule, et il est lié au compte et à la vente (ADR 0006).
+        SignedJWT jwt = SignedJWT.parse(json.readTree(reponse).get("jetonAdmission").asString());
+        ECKey publique = ECKey.parse(new ClassPathResource("admission-test.public.jwk.json").getContentAsString(StandardCharsets.UTF_8));
+        assertThat(jwt.verify(new ECDSAVerifier(publique))).isTrue();
+        assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("alice");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("vente")).isEqualTo(id.toString());
+        assertThat(jwt.getJWTClaimsSet().getJWTID()).isNotBlank();
+        assertThat(Duration.between(jwt.getJWTClaimsSet().getIssueTime().toInstant(),
+                jwt.getJWTClaimsSet().getExpirationTime().toInstant())).isEqualTo(Duration.ofMinutes(10));
+    }
+
+    @Test
+    void un_acheteur_admis_qui_revient_garde_son_jeton_sans_repasser_dans_la_file() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+        admission.admettre();
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")))
+                .andExpect(jsonPath("$.jetonAdmission").exists())
+                .andExpect(jsonPath("$.position").doesNotExist());
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("bob")))
+                .andExpect(jsonPath("$.position").value(1));
+    }
+
+    @Test
+    void personne_n_est_admis_avant_l_ouverture() throws Exception {
+        UUID id = vente(Duration.ofMinutes(5));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+        admission.admettre();
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("alice")))
+                .andExpect(jsonPath("$.etape").value("SALLE_ATTENTE"))
+                .andExpect(jsonPath("$.jetonAdmission").doesNotExist());
     }
 }

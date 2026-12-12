@@ -29,6 +29,10 @@ public class EntrerDansLaFile {
     public PlaceDansLaFile entrer(UUID spectacleId, String compte) {
         Vente vente = files.vente(spectacleId).orElseThrow(() -> new VenteInconnue(spectacleId));
         Instant maintenant = horloge.instant();
+        Optional<String> jeton = files.jetonAdmission(spectacleId, compte);
+        if (jeton.isPresent()) {
+            return PlaceDansLaFile.admis(jeton.get()); // déjà admis : il ne repasse pas dans la file
+        }
         if (files.position(spectacleId, compte).isEmpty()) {
             long numero = vente.etape(maintenant) == Vente.Etape.OUVERTE ? files.prochainNumero(spectacleId) : 0;
             files.ajouterSiAbsent(spectacleId, compte, vente.rang(maintenant, numero, ThreadLocalRandom.current().nextDouble()));
@@ -40,13 +44,17 @@ public class EntrerDansLaFile {
     public Optional<PlaceDansLaFile> consulter(UUID spectacleId, String compte) {
         Vente vente = files.vente(spectacleId).orElseThrow(() -> new VenteInconnue(spectacleId));
         Instant maintenant = horloge.instant();
+        Optional<String> jeton = files.jetonAdmission(spectacleId, compte);
+        if (jeton.isPresent()) {
+            return Optional.of(PlaceDansLaFile.admis(jeton.get()));
+        }
         return files.position(spectacleId, compte).map(position -> place(vente, maintenant, position));
     }
 
     private PlaceDansLaFile place(Vente vente, Instant maintenant, long position) {
         Vente.Etape etape = vente.etape(maintenant);
         return etape == Vente.Etape.OUVERTE
-                ? new PlaceDansLaFile(etape, position, Vente.attenteEstimee(position, debitParSeconde))
-                : new PlaceDansLaFile(etape, null, null);
+                ? new PlaceDansLaFile(etape, position, Vente.attenteEstimee(position, debitParSeconde), null)
+                : new PlaceDansLaFile(etape, null, null, null);
     }
 }

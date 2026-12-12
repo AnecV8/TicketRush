@@ -1,6 +1,9 @@
 package fr.esgi.ticketrush.fileattente.application;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import fr.esgi.ticketrush.fileattente.domaine.Vente;
@@ -20,4 +23,17 @@ public interface Files {
 
     /** Position du compte (1 = prochain admis), vide s'il n'est pas dans la file. */
     Optional<Long> position(UUID spectacleId, String compte);
+
+    Set<UUID> ventes();
+
+    /** Verrou d'une seconde : une seule instance admet pour une vente donnée, même si le service est lancé plusieurs fois. */
+    boolean prendreLeTourAdmission(UUID spectacleId, Duration duree);
+
+    /** Retire les n premiers de la file, dans l'ordre (ZPOPMIN). */
+    List<String> retirerLesPremiers(UUID spectacleId, int n);
+
+    /** Garde le jeton d'admission du compte pendant sa durée de validité. */
+    void admettre(UUID spectacleId, String compte, String jetonAdmission, Duration validite);
+
+    Optional<String> jetonAdmission(UUID spectacleId, String compte);
 }

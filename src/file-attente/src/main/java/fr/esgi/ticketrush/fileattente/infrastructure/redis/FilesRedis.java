@@ -1,7 +1,11 @@
 package fr.esgi.ticketrush.fileattente.infrastructure.redis;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -12,7 +16,8 @@ import fr.esgi.ticketrush.fileattente.domaine.Vente;
 
 /**
  * Adaptateur Redis du port Files (ADR 0010). Clés par vente :
- * vente:{id} (heure d'ouverture), compteur:{id} (numéros d'arrivée), file:{id} (ensemble trié compte → rang).
+ * vente:{id} (heure d'ouverture), compteur:{id} (numéros d'arrivée), file:{id} (ensemble trié compte → rang),
+ * admis:{id}:{compte} (jeton d'admission, expire avec lui), tour:{id} (verrou d'admission).
  * L'ensemble « ventes » liste les ventes connues, pour l'admission.
  */
 @Repository
@@ -29,6 +34,7 @@ class FilesRedis implements Files {
     static String cleVente(UUID id) { return "vente:" + id; }
     static String cleCompteur(UUID id) { return "compteur:" + id; }
     static String cleFile(UUID id) { return "file:" + id; }
+    static String cleAdmis(UUID id, String compte) { return "admis:" + id + ":" + compte; }
 
     @Override
     public void enregistrerVente(Vente vente) {
@@ -55,5 +61,32 @@ class FilesRedis implements Files {
     @Override
     public Optional<Long> position(UUID spectacleId, String compte) {
         return Optional.ofNullable(redis.opsForZSet().rank(cleFile(spectacleId), compte)).map(rang -> rang + 1);
+    }
+
+    @Override
+    public Set<UUID> ventes() {
+        Set<String> ids = redis.opsForSet().members(VENTES);
+        return ids == null ? Set.of() : ids.stream().map(UUID::fromString).collect(Collectors.toSet());
+    }
+
+    @Override
+    public boolean prendreLeTourAdmission(UUID spectacleId, Duration duree) {
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("tour:" + spectacleId, "1", duree)); // SET NX PX
+    }
+
+    @Override
+    public List<String> retirerLesPremiers(UUID spectacleId, int n) {
+        var premiers = redis.opsForZSet().popMin(cleFile(spectacleId), n);
+        return premiers == null ? List.of() : premiers.stream().map(t -> t.getValue()).toList();
+    }
+
+    @Override
+    public void admettre(UUID spectacleId, String compte, String jetonAdmission, Duration validite) {
+        redis.opsForValue().set(cleAdmis(spectacleId, compte), jetonAdmission, validite);
+    }
+
+    @Override
+    public Optional<String> jetonAdmission(UUID spectacleId, String compte) {
+        return Optional.ofNullable(redis.opsForValue().get(cleAdmis(spectacleId, compte)));
     }
 }
