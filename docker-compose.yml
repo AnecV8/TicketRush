@@ -65,6 +65,7 @@ services:
       <<: *otel-env
       OTEL_SERVICE_NAME: gabarit
     ports: ["8099:8080"]
+    mem_limit: 512m
     depends_on:
       observabilite:
         condition: service_started
