@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.esgi.ticketrush.analytique.domaine.Evenement;
+import fr.esgi.ticketrush.analytique.domaine.MouvementsFile;
 import fr.esgi.ticketrush.analytique.domaine.Ventes;
 
 /**
@@ -47,6 +48,7 @@ public class TraiterLot {
 
         Set<UUID> nouveaux = projections.marquerTraites(utiles.stream().map(Evenement::id).toList());
         List<Evenement.VenteConfirmee> ventes = new ArrayList<>();
+        List<Evenement.MouvementFile> mouvements = new ArrayList<>();
         int dejaTraites = 0;
         for (Evenement evenement : utiles) {
             if (!nouveaux.remove(evenement.id())) {
@@ -56,11 +58,16 @@ public class TraiterLot {
             switch (evenement) {
                 case Evenement.VenteProgrammee programmee -> projections.enregistrerSpectacle(programmee);
                 case Evenement.VenteConfirmee confirmee -> ventes.add(confirmee);
+                case Evenement.MouvementFile mouvement -> mouvements.add(mouvement);
             }
         }
         Ventes sommes = Ventes.de(ventes);
         if (!sommes.estVide()) {
             projections.ajouterVentes(sommes);
+        }
+        MouvementsFile file = MouvementsFile.de(mouvements);
+        if (!file.estVide()) {
+            projections.ajouterMouvementsFile(file);
         }
         return new Bilan(List.copyOf(ventes), dejaTraites, nonUtilises, rejetes);
     }

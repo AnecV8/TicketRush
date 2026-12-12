@@ -51,7 +51,8 @@ class EcouteEvenements {
                 .build();
     }
 
-    @KafkaListener(topics = {"${ticketrush.analytique.topics.catalogue}", "${ticketrush.analytique.topics.reservation}"},
+    @KafkaListener(topics = {"${ticketrush.analytique.topics.catalogue}", "${ticketrush.analytique.topics.reservation}",
+            "${ticketrush.analytique.topics.file-attente}"},
             batch = "true")
     void recevoir(List<ConsumerRecord<String, String>> lot) {
         List<MessageLu> lus = lot.stream().map(lecteur::lire).toList();

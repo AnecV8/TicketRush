@@ -14,8 +14,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Lecteur tolérant (section 8) : il ne lit que les champs utiles des contrats VenteProgrammee (catalogue) et
- * VenteConfirmee (réservation), ignore les autres types et les champs inconnus. Un message illisible ou auquel
+ * Lecteur tolérant (section 8) : il ne lit que les champs utiles des contrats VenteProgrammee (catalogue),
+ * VenteConfirmee (réservation) et des trois événements de la file d'attente, ignore les autres types et les champs inconnus. Un message illisible ou auquel
  * manque un champ obligatoire est rejeté, jamais deviné : un prix absent ne devient pas 0.
  */
 @Component
@@ -34,6 +34,12 @@ class LecteurEvenements {
             return switch (type) {
                 case "VenteProgrammee" -> new MessageLu.Utile(venteProgrammee(enveloppe));
                 case "VenteConfirmee" -> new MessageLu.Utile(venteConfirmee(enveloppe));
+                case "AcheteurEntreDansLaFile" -> new MessageLu.Utile(
+                        new Evenement.AcheteurEntre(uuid(enveloppe, "id"), instant(enveloppe, "time"), spectacle(enveloppe)));
+                case "EntreeEnDoubleRamenee" -> new MessageLu.Utile(
+                        new Evenement.EntreeEnDouble(uuid(enveloppe, "id"), instant(enveloppe, "time"), spectacle(enveloppe)));
+                case "AcheteurAdmis" -> new MessageLu.Utile(
+                        new Evenement.AcheteurAdmis(uuid(enveloppe, "id"), instant(enveloppe, "time"), spectacle(enveloppe)));
                 default -> new MessageLu.NonUtilise(type);
             };
         } catch (RuntimeException erreur) {
@@ -64,6 +70,10 @@ class LecteurEvenements {
         }
         return new Evenement.VenteConfirmee(uuid(enveloppe, "id"), instant(enveloppe, "time"),
                 uuid(data, "spectacleId"), vendues);
+    }
+
+    private static UUID spectacle(JsonNode enveloppe) {
+        return uuid(obligatoire(enveloppe, "data"), "spectacleId");
     }
 
     private static JsonNode obligatoire(JsonNode noeud, String champ) {

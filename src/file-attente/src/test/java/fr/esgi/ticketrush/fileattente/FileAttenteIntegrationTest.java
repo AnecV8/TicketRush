@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -64,6 +65,9 @@ class FileAttenteIntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @MockitoBean
     EvenementsFile evenements;
@@ -225,6 +229,18 @@ class FileAttenteIntegrationTest {
         // Le verrou a été rendu à la fin du tour : le tour suivant peut le prendre.
         assertThat(files.prendreLeTourAdmission(id, Duration.ofSeconds(10))).isTrue();
         files.rendreLeTourAdmission(id);
+    }
+
+    @Test
+    void une_instance_ne_rend_pas_le_verrou_repris_par_une_autre() {
+        UUID id = UUID.randomUUID();
+        // Notre tour a dépassé la durée du verrou, et une autre instance l'a repris (sa propre valeur).
+        redis.opsForValue().set("tour:" + id, "autre-instance", Duration.ofSeconds(10));
+
+        files.rendreLeTourAdmission(id);
+
+        assertThat(redis.opsForValue().get("tour:" + id)).isEqualTo("autre-instance");
+        redis.delete("tour:" + id);
     }
 
     @Test
