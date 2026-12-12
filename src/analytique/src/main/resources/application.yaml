@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: analytique
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${TICKETRUSH_BASE_URL:jdbc:postgresql://postgres:5432/ticketrush}
+    # Utilisateur partagé par tous les services pour l'instant (dette D14) ; l'ADR 0007 vise un utilisateur propre.
+    username: ${TICKETRUSH_BASE_UTILISATEUR:ticketrush}
+    password: ${TICKETRUSH_BASE_MOT_DE_PASSE:ticketrush}
+    hikari:
+      # Toutes les connexions travaillent dans le schéma de l'analytique (ADR 0004), quelle que soit l'URL fournie.
+      schema: analytique
+      # Peu de connexions : l'analytique partage l'instance PostgreSQL avec la réservation (Q2, D11).
+      maximum-pool-size: 4
+  flyway:
+    schemas: analytique
+    default-schema: analytique
+  kafka:
+    bootstrap-servers: ${TICKETRUSH_KAFKA:redpanda:9092}
+    consumer:
+      group-id: analytique
+      # Première lecture depuis le début des topics (ADR 0007, §1).
+      auto-offset-reset: earliest
+      # Taille et attente des lots : point de sensibilité de l'ADR 0007, à ajuster avec k6.
+      max-poll-records: 500
+      fetch-max-wait: 500ms
+
+ticketrush:
+  analytique:
+    topics:
+      catalogue: catalogue.evenements
+      reservation: reservation.evenements
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
