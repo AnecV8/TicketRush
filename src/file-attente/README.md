@@ -26,6 +26,16 @@ Chaque seconde, les N premiers de chaque vente ouverte sont admis (`TICKETRUSH_D
 
 La file lit `VenteProgrammee` sur `catalogue.evenements` pour connaître les ventes et leur heure d'ouverture (relation R2 de la [carte de contexte](../../docs/domaine/carte-de-contexte.md)).
 
+Elle publie sur `file-attente.evenements` (clé = `spectacleId`, R6), selon les [contrats](../../contrats/file-attente/) :
+
+| Événement                 | Quand                                                                                |
+|---------------------------|--------------------------------------------------------------------------------------|
+| `AcheteurEntreDansLaFile` | Un compte entre pour la première fois (avec son rang)                                |
+| `EntreeEnDoubleRamenee`   | Un compte déjà dans la file redemande à entrer                                       |
+| `AcheteurAdmis`           | Un acheteur reçoit son jeton d'admission (avec son rang ; le jeton n'est pas publié) |
+
+Envoi direct, sans boîte d'envoi : si Redpanda est indisponible, l'événement est perdu, mais l'acheteur garde sa place ([ADR 0010](../../docs/adr/0010-file-attente.md)).
+
 ## Tests
 
 `mvn verify` lance les tests du domaine, ArchUnit, et des tests d'intégration avec un vrai Redis et un vrai Redpanda (Testcontainers : Docker doit tourner).
