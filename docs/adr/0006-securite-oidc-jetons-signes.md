@@ -35,7 +35,7 @@ L'[ADR 0004](0004-decoupage-services.md) fait de la passerelle le seul point d'e
 - Pendant sa validité, le jeton peut servir à plusieurs tentatives du même compte (si une place vient d'être prise par un autre acheteur, l'acheteur en choisit une autre). Le nombre de places par compte est une règle de la réservation, pas du jeton.
 
 ### 4. Supervision et secrets
-- Chaque refus est journalisé (motif, route, identifiant de trace, jamais le jeton lui-même, voir [section 8](../arc42/08-concepts-transverses.md)) et compté dans la métrique `ticketrush.securite.refus`, avec le motif (`absent`, `expire`, `signature`, `autre_compte`) comme seul attribut. Une hausse soudaine signale une attaque (Q13).
+- Chaque refus est journalisé (motif, route, identifiant de trace, jamais le jeton lui-même, voir [section 8](../arc42/08-concepts-transverses.md)) et compté dans la métrique `ticketrush.securite.refus`, avec le motif comme seul attribut : `absent`, `expire`, `signature`, `audience`, `autre` pour le jeton d'accès, et `admission_absente`, `admission_illisible`, `admission_signature`, `admission_emetteur`, `admission_expiree`, `admission_autre_compte` pour le jeton d'admission. La liste est fermée (`MotifRefus` dans la passerelle), pour borner les valeurs de la métrique. Une hausse soudaine signale une attaque (Q13).
 - Les clés privées et secrets sont injectés par variables d'environnement ou fichiers montés, jamais écrits dans le code.
 
 ## Alternatives écartées

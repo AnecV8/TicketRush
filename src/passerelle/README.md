@@ -33,7 +33,7 @@ Une demande de réservation (toute requête non-GET sur `/api/reservations/**`) 
 | Jeton d'admission absent, expiré, mal signé, ou émis pour un autre compte | 403, au format Problem Details                 | Non (Q12, Q13)                      |
 | Jeton d'admission valide                                                  | Réponse du service, les deux jetons retransmis | Oui, et elle vérifie aussi la vente |
 
-Les refus sont comptés dans `ticketrush.securite.refus` avec un motif `admission-…`. La clé publique est donnée par `TICKETRUSH_CLE_ADMISSION_PUBLIQUE` ; par défaut, c'est la clé de test du dépôt.
+Les refus sont comptés dans `ticketrush.securite.refus` avec un motif `admission_…` (`admission_absente`, `admission_expiree`, `admission_autre_compte`…). La clé publique est donnée par `TICKETRUSH_CLE_ADMISSION_PUBLIQUE` ; par défaut, c'est la clé de test du dépôt.
 
 ## Lancer la passerelle
 
