@@ -1,0 +1,11 @@
+# Tableaux de bord de TicketRush, chargés par Grafana au démarrage (section 8, ADR 0002).
+apiVersion: 1
+
+providers:
+  - name: 'TicketRush'
+    folder: 'TicketRush'
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/ticketrush-tableaux-de-bord

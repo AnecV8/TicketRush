@@ -4,6 +4,7 @@ x-otel-env: &otel-env
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
   OTEL_TRACES_SAMPLER: parentbased_traceidratio
   OTEL_TRACES_SAMPLER_ARG: "1.0"
+  OTEL_METRIC_EXPORT_INTERVAL: "10000"
 
 services:
   postgres:
@@ -68,6 +69,9 @@ services:
   observabilite:
     image: grafana/otel-lgtm:0.8.1
     ports: ["3000:3000", "4317:4317", "4318:4318"]
+    volumes:
+      - ./observabilite/grafana/tableaux-de-bord.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ticketrush.yaml:ro
+      - ./observabilite/grafana/tableaux-de-bord:/otel-lgtm/ticketrush-tableaux-de-bord:ro
 
   passerelle:
     build: ./src/passerelle
@@ -88,6 +92,22 @@ services:
     mem_limit: 512m
     depends_on:
       postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      observabilite:
+        condition: service_started
+
+  file-attente:
+    build: ./src/file-attente
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: file-attente
+    mem_limit: 512m
+    depends_on:
+      redis:
         condition: service_healthy
       redpanda:
         condition: service_healthy
