@@ -17,13 +17,13 @@ Cet ADR fixe les frontières et dit ce que chaque service possède. Le style d'e
 Chaque contexte délimité devient un service Spring Boot déployé à part, qui possède ses données et publie ses faits dans son propre topic Redpanda ([ADR 0001](0001-broker-evenements.md)).
 Une passerelle d'API est le seul point d'entrée HTTP, et Keycloak gère l'identité.
 
-| Contexte délimité       | Service (`OTEL_SERVICE_NAME`) | Topic publié              | Données possédées                                                     | Rôle |
-|-------------------------|-------------------------------|---------------------------|-----------------------------------------------------------------------|------|
-| Catalogue               | `catalogue`                   | `catalogue.evenements`    | Spectacles, salles et places (PostgreSQL)                             | B    |
-| File d'attente          | `file-attente`                | `file-attente.evenements` | Ordre d'arrivée et positions (Redis)                                  | B    |
-| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations et outbox (PostgreSQL), blocages de places (Redis)       | A    |
-| Analytique temps réel   | `analytique`                  | Aucun, consommateur seul  | Agrégats des ventes, stockage choisi par l'ADR « Traitement de flux » | C    |
-| —                       | `passerelle`                  | Aucun                     | Aucune                                                                | B    |
+| Contexte délimité       | Service (`OTEL_SERVICE_NAME`) | Topic publié              | Données possédées                                                     | Responsable |
+|-------------------------|-------------------------------|---------------------------|-----------------------------------------------------------------------|-------------|
+| Catalogue               | `catalogue`                   | `catalogue.evenements`    | Spectacles, salles et places (PostgreSQL)                             | Basma       |
+| File d'attente          | `file-attente`                | `file-attente.evenements` | Ordre d'arrivée et positions (Redis)                                  | Basma       |
+| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations et outbox (PostgreSQL), blocages de places (Redis)       | Sihem       |
+| Analytique temps réel   | `analytique`                  | Aucun, consommateur seul  | Agrégats des ventes, stockage choisi par l'ADR « Traitement de flux » | Mariam      |
+| —                       | `passerelle`                  | Aucun                     | Aucune                                                                | Basma       |
 
 Règles qui découlent de ce découpage :
 
