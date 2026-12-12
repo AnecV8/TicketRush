@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: file-attente
+  threads:
+    virtual:
+      enabled: true
+  data:
+    redis:
+      host: ${TICKETRUSH_REDIS_HOTE:redis}
+      port: 6379
+  kafka:
+    bootstrap-servers: ${TICKETRUSH_KAFKA:redpanda:9092}
+    consumer:
+      group-id: file-attente
+      auto-offset-reset: earliest
+  mvc:
+    problemdetails:
+      enabled: true
+
+ticketrush:
+  file-attente:
+    # Débit d'admission N (ADR 0010, point chaud H2) : à fixer avec la capacité mesurée de la réservation.
+    debit-par-seconde: ${TICKETRUSH_DEBIT_ADMISSION:50}
+    duree-jeton-admission: 10m
+  # Vérification du jeton d'accès (ADR 0006), comme à la passerelle.
+  securite:
+    jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}
+    emetteur: ${TICKETRUSH_EMETTEUR:http://localhost:8180/realms/ticketrush}
+    audience: ticketrush-api
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
