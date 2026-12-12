@@ -36,7 +36,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Le service avec un vrai Redis (Testcontainers, même image que docker-compose). Jeton simulé par spring-security-test. */
 // Admission déclenchée à la main dans les tests, avec un débit de 2 acheteurs par tour.
-@SpringBootTest(properties = {"ticketrush.file-attente.admission-automatique=false", "ticketrush.file-attente.debit-par-seconde=2"})
+// Pas de Redpanda ici : le consommateur Kafka ne démarre pas (il est testé dans EcouteCatalogueIntegrationTest).
+@SpringBootTest(properties = {"ticketrush.file-attente.admission-automatique=false", "ticketrush.file-attente.debit-par-seconde=2",
+        "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class FileAttenteIntegrationTest {
