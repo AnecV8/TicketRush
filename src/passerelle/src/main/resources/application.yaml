@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: passerelle
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: catalogue
+              uri: ${TICKETRUSH_CATALOGUE_URL:http://catalogue:8080}
+              predicates:
+                - Path=/api/catalogue/**
+            - id: file-attente
+              uri: ${TICKETRUSH_FILE_ATTENTE_URL:http://file-attente:8080}
+              predicates:
+                - Path=/api/file-attente/**
+            - id: reservation
+              uri: ${TICKETRUSH_RESERVATION_URL:http://reservation:8080}
+              predicates:
+                - Path=/api/reservations/**
+            - id: analytique
+              uri: ${TICKETRUSH_ANALYTIQUE_URL:http://analytique:8080}
+              predicates:
+                - Path=/api/analytique/**
+
+# Vérification du jeton d'accès (ADR 0006). Les clés sont lues par l'adresse interne de Keycloak,
+# mais l'émetteur attendu est son adresse publique, celle écrite dans les jetons.
+ticketrush:
+  securite:
+    jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}
+    emetteur: ${TICKETRUSH_EMETTEUR:http://localhost:8180/realms/ticketrush}
+    audience: ticketrush-api
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs

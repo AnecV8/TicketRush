@@ -1,0 +1,91 @@
+{
+  "realm": "ticketrush",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      { "name": "acheteur", "description": "Rejoint la file d'attente, réserve et paie" },
+      { "name": "organisateur", "description": "Programme ses spectacles et suit ses ventes" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ticketrush-web",
+      "name": "Application web TicketRush",
+      "description": "Client public : flux code d'autorisation + PKCE (ADR 0006)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-ticketrush-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketrush-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ticketrush-tests",
+      "name": "Tests automatisés et test de charge",
+      "description": "Local et CI seulement : obtient un jeton par mot de passe, sans navigateur (dette D12)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-ticketrush-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketrush-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "acheteur1",
+      "enabled": true,
+      "email": "acheteur1@ticketrush.test",
+      "emailVerified": true,
+      "firstName": "Acheteur",
+      "lastName": "Test",
+      "credentials": [{ "type": "password", "value": "acheteur1", "temporary": false }],
+      "realmRoles": ["acheteur"]
+    },
+    {
+      "username": "organisateur1",
+      "enabled": true,
+      "email": "organisateur1@ticketrush.test",
+      "emailVerified": true,
+      "firstName": "Organisateur",
+      "lastName": "Test",
+      "credentials": [{ "type": "password", "value": "organisateur1", "temporary": false }],
+      "realmRoles": ["organisateur"]
+    }
+  ]
+}
