@@ -170,6 +170,20 @@ class ScenarioQ5Test {
     }
 
     @Test
+    void cheminEncode_ne_contourne_pas_le_jeton_admission() throws Exception {
+        // %72 = « r » : la route décode le chemin, le filtre doit faire de même (trouvé en relecture par Mariam).
+        String jeton = jeton(CLE_KEYCLOAK, EMETTEUR, "ticketrush-api", Instant.now().plusSeconds(300));
+        HttpResponse<String> reponse = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/%72eservations"))
+                        .header("Authorization", "Bearer " + jeton)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(reponse.statusCode()).isEqualTo(403);
+        assertThat(REQUETES_RECUES).hasValue(0);
+    }
+
+    @Test
     void lectureDesReservations_sans_jeton_admission() throws Exception {
         // Consulter ses réservations ne demande pas de passer par la file : seule la réservation l'exige.
         String jeton = jeton(CLE_KEYCLOAK, EMETTEUR, "ticketrush-api", Instant.now().plusSeconds(300));

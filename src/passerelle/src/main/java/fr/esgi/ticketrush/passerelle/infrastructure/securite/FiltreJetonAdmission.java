@@ -13,6 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.nimbusds.jose.JOSEException;
@@ -21,6 +23,8 @@ import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+
+import fr.esgi.ticketrush.passerelle.domaine.MotifRefus;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
@@ -39,6 +43,8 @@ class FiltreJetonAdmission extends OncePerRequestFilter {
     private static final String EMETTEUR = "file-attente";
     private static final Logger JOURNAL = LoggerFactory.getLogger(FiltreJetonAdmission.class);
     private static final AttributeKey<String> MOTIF = AttributeKey.stringKey("motif");
+    /** Même règle de chemin que la route : le chemin est décodé avant d'être comparé (/api/%72eservations compris). */
+    private static final RequestMatcher RESERVATIONS = PathPatternRequestMatcher.withDefaults().matcher("/api/reservations/**");
 
     private final ECDSAVerifier verificateur;
     private final LongCounter refus = GlobalOpenTelemetry.getMeter("ticketrush.passerelle")
@@ -53,7 +59,7 @@ class FiltreJetonAdmission extends OncePerRequestFilter {
     /** Seules les demandes de réservation (pas les lectures) exigent un jeton d'admission. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest requete) {
-        return HttpMethod.GET.matches(requete.getMethod()) || !requete.getRequestURI().startsWith("/api/reservations");
+        return HttpMethod.GET.matches(requete.getMethod()) || !RESERVATIONS.matches(requete);
     }
 
     @Override
@@ -64,10 +70,10 @@ class FiltreJetonAdmission extends OncePerRequestFilter {
             suite.doFilter(requete, reponse);
             return;
         }
-        String motif = motifDeRefus(requete.getHeader(ENTETE), acces.getToken().getSubject());
+        MotifRefus motif = motifDeRefus(requete.getHeader(ENTETE), acces.getToken().getSubject());
         if (motif != null) {
-            refus.add(1, Attributes.of(MOTIF, motif));
-            JOURNAL.warn("Réservation refusée : motif={}, chemin={}", motif, requete.getRequestURI());
+            refus.add(1, Attributes.of(MOTIF, motif.code()));
+            JOURNAL.warn("Réservation refusée : motif={}, chemin={}", motif.code(), requete.getRequestURI());
             reponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
             reponse.setContentType("application/problem+json");
             reponse.getWriter().write("{\"title\":\"Jeton d'admission invalide\",\"status\":403,"
@@ -78,28 +84,28 @@ class FiltreJetonAdmission extends OncePerRequestFilter {
     }
 
     /** Renvoie le motif du refus, ou null si le jeton d'admission est valide. Le jeton n'est jamais journalisé. */
-    private String motifDeRefus(String jeton, String compte) {
+    private MotifRefus motifDeRefus(String jeton, String compte) {
         if (jeton == null || jeton.isBlank()) {
-            return "admission-absente";
+            return MotifRefus.ADMISSION_ABSENTE;
         }
         try {
             SignedJWT jwt = SignedJWT.parse(jeton);
             if (!JWSAlgorithm.ES256.equals(jwt.getHeader().getAlgorithm()) || !jwt.verify(verificateur)) {
-                return "admission-signature";
+                return MotifRefus.ADMISSION_SIGNATURE;
             }
             JWTClaimsSet contenu = jwt.getJWTClaimsSet();
             if (!EMETTEUR.equals(contenu.getIssuer())) {
-                return "admission-emetteur";
+                return MotifRefus.ADMISSION_EMETTEUR;
             }
             if (contenu.getExpirationTime() == null || contenu.getExpirationTime().before(new Date())) {
-                return "admission-expiree";
+                return MotifRefus.ADMISSION_EXPIREE;
             }
             if (!compte.equals(contenu.getSubject())) {
-                return "admission-autre-compte";
+                return MotifRefus.ADMISSION_AUTRE_COMPTE;
             }
             return null;
         } catch (java.text.ParseException | JOSEException erreur) {
-            return "admission-illisible";
+            return MotifRefus.ADMISSION_ILLISIBLE;
         }
     }
 }
