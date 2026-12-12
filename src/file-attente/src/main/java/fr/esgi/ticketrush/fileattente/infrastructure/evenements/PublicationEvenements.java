@@ -1,9 +1,12 @@
 package fr.esgi.ticketrush.fileattente.infrastructure.evenements;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,13 +14,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+import jakarta.annotation.PreDestroy;
+
 import fr.esgi.ticketrush.fileattente.application.EvenementsFile;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Publie les événements de la file sur file-attente.evenements, dans l'enveloppe commune (section 8).
- * Clé = spectacleId : les événements d'une même vente restent dans l'ordre. Envoi direct, sans attendre
- * la réponse de Redpanda : un échec est journalisé, l'acheteur garde sa place (ADR 0010).
+ * Clé = spectacleId : les événements d'une même vente restent dans l'ordre. Envoi direct, sans boîte d'envoi :
+ * un échec est journalisé, l'acheteur garde sa place (ADR 0010).
+ * L'envoi est confié à un fil unique, dans l'ordre : si Redpanda est injoignable, send() peut bloquer jusqu'à
+ * max.block.ms, et ni la requête de l'acheteur ni le tour d'admission ne doivent attendre.
  */
 @Component
 class PublicationEvenements implements EvenementsFile {
@@ -27,12 +34,15 @@ class PublicationEvenements implements EvenementsFile {
     private final KafkaTemplate<String, String> kafka;
     private final JsonMapper json;
     private final String topic;
+    private final Clock horloge;
+    private final ExecutorService envoi = Executors.newSingleThreadExecutor();
 
     PublicationEvenements(KafkaTemplate<String, String> kafka, JsonMapper json,
-                          @Value("${ticketrush.file-attente.topic}") String topic) {
+                          @Value("${ticketrush.file-attente.topic}") String topic, Clock horloge) {
         this.kafka = kafka;
         this.json = json;
         this.topic = topic;
+        this.horloge = horloge;
     }
 
     @Override
@@ -58,17 +68,25 @@ class PublicationEvenements implements EvenementsFile {
         enveloppe.put("type", type);
         enveloppe.put("version", 1);
         enveloppe.put("source", "file-attente");
-        enveloppe.put("time", Instant.now().toString());
+        enveloppe.put("time", horloge.instant().toString());
         enveloppe.put("data", data);
-        try {
-            kafka.send(topic, spectacleId.toString(), json.writeValueAsString(enveloppe))
-                    .whenComplete((resultat, erreur) -> {
-                        if (erreur != null) {
-                            JOURNAL.warn("Événement {} non publié (perdu) : {}", type, erreur.getMessage());
-                        }
-                    });
-        } catch (RuntimeException erreur) {
-            JOURNAL.warn("Événement {} non publié (perdu) : {}", type, erreur.getMessage());
-        }
+        String message = json.writeValueAsString(enveloppe);
+        envoi.execute(() -> {
+            try {
+                kafka.send(topic, spectacleId.toString(), message)
+                        .whenComplete((resultat, erreur) -> {
+                            if (erreur != null) {
+                                JOURNAL.warn("Événement {} non publié (perdu) : {}", type, erreur.getMessage());
+                            }
+                        });
+            } catch (RuntimeException erreur) {
+                JOURNAL.warn("Événement {} non publié (perdu) : {}", type, erreur.getMessage());
+            }
+        });
+    }
+
+    @PreDestroy
+    void arreter() {
+        envoi.shutdown(); // les événements déjà confiés partent encore avant l'arrêt
     }
 }

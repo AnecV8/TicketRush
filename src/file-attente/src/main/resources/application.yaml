@@ -16,7 +16,7 @@ spring:
     producer:
       acks: all
       properties:
-        # Envoi direct (ADR 0010) : si Redpanda est injoignable, ne pas bloquer la requête de l'acheteur plus d'1 s.
+        # Envoi direct (ADR 0010) : si Redpanda est injoignable, le fil d'envoi n'attend pas plus d'1 s par événement.
         max.block.ms: 1000
   mvc:
     problemdetails:
