@@ -1,0 +1,52 @@
+package fr.esgi.ticketrush.fileattente.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import fr.esgi.ticketrush.fileattente.domaine.Vente;
+
+/** Cas d'utilisation de l'acheteur : entrer dans la file d'une vente, puis consulter sa place (Q4, Q12, Q13). */
+@Service
+public class EntrerDansLaFile {
+
+    private final Files files;
+    private final Clock horloge;
+    private final int debitParSeconde;
+
+    public EntrerDansLaFile(Files files, Clock horloge, @Value("${ticketrush.file-attente.debit-par-seconde}") int debitParSeconde) {
+        this.files = files;
+        this.horloge = horloge;
+        this.debitParSeconde = debitParSeconde;
+    }
+
+    /** Entrer deux fois ne change rien : le compte garde sa première position (Q13). */
+    public PlaceDansLaFile entrer(UUID spectacleId, String compte) {
+        Vente vente = files.vente(spectacleId).orElseThrow(() -> new VenteInconnue(spectacleId));
+        Instant maintenant = horloge.instant();
+        if (files.position(spectacleId, compte).isEmpty()) {
+            long numero = vente.etape(maintenant) == Vente.Etape.OUVERTE ? files.prochainNumero(spectacleId) : 0;
+            files.ajouterSiAbsent(spectacleId, compte, vente.rang(maintenant, numero, ThreadLocalRandom.current().nextDouble()));
+        }
+        return place(vente, maintenant, files.position(spectacleId, compte).orElseThrow());
+    }
+
+    /** Vide si le compte n'est pas dans la file de cette vente. */
+    public Optional<PlaceDansLaFile> consulter(UUID spectacleId, String compte) {
+        Vente vente = files.vente(spectacleId).orElseThrow(() -> new VenteInconnue(spectacleId));
+        Instant maintenant = horloge.instant();
+        return files.position(spectacleId, compte).map(position -> place(vente, maintenant, position));
+    }
+
+    private PlaceDansLaFile place(Vente vente, Instant maintenant, long position) {
+        Vente.Etape etape = vente.etape(maintenant);
+        return etape == Vente.Etape.OUVERTE
+                ? new PlaceDansLaFile(etape, position, Vente.attenteEstimee(position, debitParSeconde))
+                : new PlaceDansLaFile(etape, null, null);
+    }
+}
