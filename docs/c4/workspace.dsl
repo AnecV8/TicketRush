@@ -5,12 +5,12 @@ workspace "TicketRush" {
     ticketrush = softwareSystem "TicketRush" "Billetterie à forte affluence" {
       frontend = container "Application web" "Parcours acheteur et tableau de bord de l'organisateur" "React, Vite" "Navigateur"
       passerelle = container "Passerelle d'API" "Seul point d'entrée HTTP : vérifie le jeton d'accès et le jeton d'admission, puis route vers les services (ADR 0006)" "Java, Spring Boot"
-      catalogue = container "Catalogue" "Spectacles, salles et places, lecture séparée de l'écriture (CQRS)" "Java, Spring Boot"
+      catalogue = container "Catalogue" "Spectacles, salles et places, lectures mises en cache (ADR 0011)" "Java, Spring Boot"
       fileAttente = container "File d'attente" "Donne une position à chaque acheteur, l'admet au débit fixé et signe son jeton d'admission" "Java, Spring Boot"
       reservation = container "Réservation et paiement" "Réserve les places, conduit la saga de paiement" "Java, Spring Boot"
       analytique = container "Analytique temps réel" "Agrège les ventes et la file d'attente, pousse le tableau de bord en SSE (ADR 0007)" "Java, Spring Boot"
       postgres = container "PostgreSQL" "Un schéma par service" "PostgreSQL 16" "Base"
-      redis = container "Redis" "File d'attente et blocages temporaires de places" "Redis 7" "Base"
+      redis = container "Redis" "File d'attente, blocages temporaires de places et cache du catalogue" "Redis 7" "Base"
       redpanda = container "Redpanda" "Bus d'événements, un topic par contexte (ADR 0001)" "Protocole Kafka" "Bus"
       keycloak = container "Keycloak" "Fournisseur d'identité" "Keycloak 26, OIDC" "Plateforme"
       observabilite = container "observabilite" "Traces, métriques et journaux (ADR 0002)" "grafana/otel-lgtm" "Plateforme"
@@ -36,6 +36,7 @@ workspace "TicketRush" {
     passerelle -> analytique "Route, dont le flux SSE du tableau de bord" "HTTP, SSE"
 
     catalogue -> postgres "Lit et écrit" "JDBC"
+    catalogue -> redis "Met en cache ses lectures" "RESP"
     fileAttente -> redis "Lit et écrit" "RESP"
     reservation -> postgres "Lit et écrit, outbox" "JDBC"
     analytique -> postgres "Lit et écrit ses agrégats" "JDBC"

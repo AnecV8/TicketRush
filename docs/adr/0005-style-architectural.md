@@ -22,7 +22,7 @@ TicketRush est un petit ensemble de services, un par contexte délimité ([ADR 0
 
 Les services sont sans état en mémoire (état dans PostgreSQL ou Redis) : n'importe quelle instance traite n'importe quelle requête, ce qui permet d'en ajouter ou d'en perdre une (Q4, Q7).
 
-Cet ADR ne fixe que le style d'ensemble. Les patterns propres à un seul service ont chacun leur ADR, justifié par ses propres scénarios : le CQRS et la stratégie de cache du catalogue (Q14), l'algorithme d'admission de la file d'attente (Q4, Q12), la cohérence du stock, la saga de paiement et l'outbox de la réservation (Q1, Q3).
+Cet ADR ne fixe que le style d'ensemble. Les patterns propres à un seul service ont chacun leur ADR, justifié par ses propres scénarios : la lecture du catalogue en cache (Q14, [ADR 0011](0011-cache-catalogue.md)), l'algorithme d'admission de la file d'attente (Q4, Q12), la cohérence du stock, la saga de paiement et l'outbox de la réservation (Q1, Q3).
 
 ## Alternatives écartées
 - **Monolithe modulaire** (le choix par défaut du cours) : un déployable, des appels en mémoire, des transactions locales et beaucoup moins d'exploitation, ce qui conviendrait à une équipe de trois. Écarté parce que la file d'attente et la réservation n'ont ni la même charge ni le même rythme de mise à l'échelle (Q2, Q4) ; parce qu'arrêter une instance couperait aussi le catalogue et la file (Q7) ; et parce que l'injection de panne en soutenance ne montrerait qu'un seul bloc (Q8). C'est le compromis principal de cet ADR.

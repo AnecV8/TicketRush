@@ -11,7 +11,7 @@ TicketRush doit vendre 5 000 places à 50 000 acheteurs arrivés en même temps,
 Le projet compte quatre modules : Catalogue, File d'attente, Réservation et paiement, Analytique temps réel. Ils sont développés en parallèle par trois personnes.
 Les modules n'ont ni la même charge ni les mêmes pannes : au pic, la file d'attente reçoit tout le monde, la réservation seulement les acheteurs admis, et le prestataire de paiement peut tomber (Q3) sans que le reste doive s'arrêter.
 La documentation déjà acceptée suppose un service par module : un nom `OTEL_SERVICE_NAME` et un topic `<contexte>.evenements` par module ([section 8](../arc42/08-concepts-transverses.md)), un conteneur par service ([section 7](../arc42/07-vue-deploiement.md)).
-Cet ADR fixe les frontières et dit ce que chaque service possède. Le style d'ensemble (services communiquant par événements) est fixé par l'[ADR 0005](0005-style-architectural.md) ; les patterns propres à un seul service, comme le CQRS du catalogue, ont leur propre ADR.
+Cet ADR fixe les frontières et dit ce que chaque service possède. Le style d'ensemble (services communiquant par événements) est fixé par l'[ADR 0005](0005-style-architectural.md) ; les patterns propres à un seul service, comme le cache du catalogue ([ADR 0011](0011-cache-catalogue.md)), ont leur propre ADR.
 
 ## Décision
 Chaque contexte délimité devient un service Spring Boot déployé à part, qui possède ses données et publie ses faits dans son propre topic Redpanda ([ADR 0001](0001-broker-evenements.md)).
