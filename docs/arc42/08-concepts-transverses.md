@@ -85,7 +85,7 @@ Tous les événements ont la même enveloppe JSON, inspirée de CloudEvents :
 - Un consommateur ignore les champs qu'il ne connaît pas.
 - Supprimer, renommer ou changer le type d'un champ est un changement incompatible : il passe par une nouvelle `version`, et l'ancienne reste publiée tant qu'un consommateur l'utilise.
 
-Ces règles sont vérifiées automatiquement par une fonction de fitness sur la compatibilité des contrats.
+Ces règles sont vérifiées automatiquement par une fonction de fitness sur la compatibilité des contrats : les schémas sont versionnés dans [`contrats/`](../../contrats/README.md), et le job CI « Contrats d'événements » refuse toute modification incompatible d'un schéma déjà présent sur `main`.
 
 ## Configuration et conventions communes
 

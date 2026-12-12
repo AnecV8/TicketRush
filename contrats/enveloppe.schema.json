@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Enveloppe commune des événements TicketRush",
+  "description": "Voir docs/arc42/08-concepts-transverses.md, partie Enveloppe.",
+  "type": "object",
+  "required": ["id", "type", "version", "source", "time", "data"],
+  "properties": {
+    "id": {
+      "description": "UUID unique de l'événement, utilisé pour éliminer les doublons",
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "description": "Nom de l'événement, au passé, en PascalCase",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]*$"
+    },
+    "version": {
+      "description": "Version du schéma de data",
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "description": "Service émetteur, identique à OTEL_SERVICE_NAME",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "time": {
+      "description": "Moment du fait métier, ISO 8601 en UTC",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "data": {
+      "description": "Contenu propre à l'événement, décrit par <contexte>/<Type>.v<version>.schema.json",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
