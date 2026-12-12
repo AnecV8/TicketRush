@@ -18,6 +18,7 @@ Chaque service est configuré uniquement par les variables d'environnement stand
 | `OTEL_RESOURCE_ATTRIBUTES`    | `deployment.environment.name=local`                    | Distingue local, CI et test de charge                                       |
 | `OTEL_TRACES_SAMPLER`         | `parentbased_traceidratio`                             | Respecte la décision du service appelant                                    |
 | `OTEL_TRACES_SAMPLER_ARG`     | `1.0` en local, `0.1` pendant le test de charge        | Part des traces conservées                                                  |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `10000` (10 s, au lieu de 60 s par défaut)             | Fréquence d'envoi des métriques : une panne visible en moins d'1 min (Q8)   |
 
 L'échantillonnage à 10 % pendant le test de charge évite de saturer le conteneur d'observabilité avec 50 000 acheteurs virtuels. Les métriques, elles, ne sont pas échantillonnées : les SLO restent exacts.
 
@@ -44,6 +45,11 @@ L'échantillonnage à 10 % pendant le test de charge évite de saturer le conten
 ### Tableaux de bord
 
 Les tableaux de bord Grafana sont versionnés dans le dépôt et chargés au démarrage : ils survivent à la perte des données d'observabilité (dette D3 du [registre](11-risques-dette.md)).
+
+- Ils sont rangés en JSON dans [`observabilite/grafana/tableaux-de-bord/`](../../observabilite/grafana/tableaux-de-bord/), et Grafana les montre dans le dossier « TicketRush ».
+- On les modifie dans le fichier JSON, jamais dans Grafana, qui n'enregistre pas les changements faits à l'écran. Grafana relit le fichier en quelques secondes, sans redémarrage.
+- « TicketRush — vente en direct » sert à Q8 : trafic, erreurs 5xx et latence p95 par service, refus de sécurité par motif, événements publiés, mémoire et connexions PostgreSQL, et journaux d'erreur de tous les services. Une panne du catalogue y apparaît en moins de 30 s.
+- Un nouveau service y apparaît sans changer le tableau : les panneaux sont rangés par `service.name`. Les métriques propres à un module (`ticketrush.*`) y sont ajoutées par son responsable.
 
 ## Événements
 
