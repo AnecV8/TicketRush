@@ -24,11 +24,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -45,7 +47,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Le service complet, avec un vrai PostgreSQL et un vrai Redpanda (Testcontainers, mêmes images que docker-compose).
+ * Le service complet, avec un vrai PostgreSQL, un vrai Redis et un vrai Redpanda (Testcontainers, mêmes images que docker-compose).
  * Le jeton est simulé par spring-security-test : sa vérification cryptographique est testée à la passerelle (Q5).
  */
 @SpringBootTest
@@ -60,6 +62,13 @@ class CatalogueIntegrationTest {
     @Container
     @ServiceConnection
     static final RedpandaContainer REDPANDA = new RedpandaContainer("redpandadata/redpanda:v24.2.7");
+
+    @Container
+    @ServiceConnection(name = "redis")
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4").withExposedPorts(6379);
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @Autowired
     MockMvc mvc;
@@ -142,7 +151,44 @@ class CatalogueIntegrationTest {
 
     @Test
     void spectacle_inconnu_404() throws Exception {
-        mvc.perform(get("/api/catalogue/spectacles/" + UUID.randomUUID())).andExpect(status().isNotFound());
+        UUID inconnu = UUID.randomUUID();
+        mvc.perform(get("/api/catalogue/spectacles/" + inconnu)).andExpect(status().isNotFound());
+        // Pas mis en cache : le spectacle sera visible dès sa création.
+        assertThat(redis.hasKey("catalogue:spectacle::" + inconnu)).isFalse();
+    }
+
+    String programmerUnSpectacle() throws Exception {
+        Instant ouverture = Instant.now().plus(Duration.ofDays(3));
+        String reponse = mvc.perform(post("/api/catalogue/spectacles").with(jetonAvecRole("organisateur"))
+                        .contentType(MediaType.APPLICATION_JSON).content(demande(ouverture, ouverture.plus(Duration.ofDays(30)), 3)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(reponse).get("id").asString();
+    }
+
+    @Test
+    void la_fiche_est_lue_dans_le_cache_pendant_5_s_au_plus() throws Exception {
+        String id = programmerUnSpectacle();
+        mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
+
+        // Modification directe en base : tant que la fiche est en cache, l'ancien titre est servi.
+        jdbc.update("UPDATE spectacle SET titre = ? WHERE id = ?::uuid", "Titre modifié", id);
+        mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
+
+        // La fiche expire au plus 5 s après sa mise en cache (Q14) : la modification devient visible.
+        Long ttl = redis.getExpire("catalogue:spectacle::" + id);
+        assertThat(ttl).isBetween(1L, 5L);
+        redis.delete("catalogue:spectacle::" + id); // simule l'expiration, sans attendre 5 s
+        mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Titre modifié"));
+    }
+
+    @Test
+    void un_nouveau_spectacle_apparait_tout_de_suite_dans_la_liste() throws Exception {
+        mvc.perform(get("/api/catalogue/spectacles")).andExpect(status().isOk()); // liste mise en cache
+        String id = programmerUnSpectacle(); // vide la liste en cache
+        String liste = mvc.perform(get("/api/catalogue/spectacles")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(liste).contains(id);
     }
 
     @Test

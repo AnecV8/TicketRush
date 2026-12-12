@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +26,12 @@ public class ProgrammerSpectacle {
         this.horloge = horloge;
     }
 
-    /** Le spectacle et son événement sont enregistrés ensemble, ou pas du tout (une seule transaction). */
+    /**
+     * Le spectacle et son événement sont enregistrés ensemble, ou pas du tout (une seule transaction).
+     * La liste en cache est ensuite vidée, après la validation : le nouveau spectacle apparaît tout de suite (ADR 0011).
+     */
     @Transactional
+    @CacheEvict(cacheNames = "spectacles-a-venir", allEntries = true)
     public UUID executer(Demande demande) {
         Instant maintenant = horloge.instant();
         Spectacle spectacle = Spectacle.programmer(demande.organisateurId(), demande.titre(), demande.lieu(),
