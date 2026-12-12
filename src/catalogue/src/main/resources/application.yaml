@@ -14,6 +14,13 @@ spring:
   flyway:
     schemas: catalogue
     default-schema: catalogue
+  data:
+    redis:
+      host: ${TICKETRUSH_REDIS_HOTE:redis}
+      port: 6379
+      # Redis lent ou en panne : on abandonne vite et on lit PostgreSQL (ADR 0011).
+      timeout: 200ms
+      connect-timeout: 200ms
   kafka:
     bootstrap-servers: ${TICKETRUSH_KAFKA:redpanda:9092}
     producer:
@@ -25,6 +32,8 @@ spring:
 ticketrush:
   catalogue:
     topic: catalogue.evenements
+    # Durée de vie du cache : une modification est visible en moins de 5 s (Q14, ADR 0011).
+    duree-cache: 5s
   # Vérification du jeton d'accès (ADR 0006), comme à la passerelle.
   securite:
     jwk-set-uri: ${TICKETRUSH_JWK_SET_URI:http://keycloak:8080/realms/ticketrush/protocol/openid-connect/certs}
