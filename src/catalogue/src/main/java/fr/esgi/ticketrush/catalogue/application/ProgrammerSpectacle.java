@@ -26,8 +26,10 @@ public class ProgrammerSpectacle {
         this.horloge = horloge;
     }
 
-    /** Le spectacle et son événement sont enregistrés ensemble, ou pas du tout (une seule transaction). */
-    /** La liste en cache est vidée : le nouveau spectacle apparaît tout de suite (ADR 0011). */
+    /**
+     * Le spectacle et son événement sont enregistrés ensemble, ou pas du tout (une seule transaction).
+     * La liste en cache est ensuite vidée, après la validation : le nouveau spectacle apparaît tout de suite (ADR 0011).
+     */
     @Transactional
     @CacheEvict(cacheNames = "spectacles-a-venir", allEntries = true)
     public UUID executer(Demande demande) {

@@ -16,7 +16,7 @@ Le catalogue met ses lectures en cache dans **Redis**, déjà présent dans la p
 
 1. Une consultation (liste des spectacles à venir, fiche d'un spectacle) lit d'abord le cache. Si la donnée n'y est pas, elle lit PostgreSQL et la met en cache.
 2. Chaque donnée en cache expire après **5 s** : une modification est donc visible en moins de 5 s (Q14).
-3. Programmer un spectacle vide la liste en cache : le nouveau spectacle apparaît tout de suite. Un spectacle inconnu n'est pas mis en cache.
+3. Programmer un spectacle vide la liste en cache, une fois la transaction validée : le nouveau spectacle apparaît tout de suite. Un spectacle inconnu n'est pas mis en cache.
 4. Si Redis est lent ou en panne (délai de 200 ms), l'erreur est journalisée et la consultation lit PostgreSQL : le cache accélère, mais n'est jamais indispensable.
 
 ## Alternatives écartées
@@ -30,4 +30,5 @@ Le catalogue met ses lectures en cache dans **Redis**, déjà présent dans la p
 - **+** Une panne de Redis ne bloque pas la consultation (test `CatalogueSansRedisTest`).
 - **−** Une donnée peut avoir jusqu'à 5 s de retard. C'est acceptable pour une fiche de spectacle ; les places encore disponibles ne viennent pas du catalogue mais de la réservation.
 - **−** Le catalogue dépend aussi de Redis pour être rapide : si Redis tombe pendant le pic, toute la charge revient sur PostgreSQL.
+- **−** Redis en panne franche (connexion refusée) est détecté tout de suite. Redis **lent** est pire : chaque consultation peut attendre jusqu'à 200 ms en lecture, puis 200 ms en écriture, avant de lire PostgreSQL, ce qui dépasse les 300 ms de Q14. Le délai de 200 ms est un compromis, à ajuster après mesure.
 - **−** Le gain reste à mesurer avec k6 (seuil de Q14) ; sur un seul poste, la passerelle sature avant (section 10, Q4).

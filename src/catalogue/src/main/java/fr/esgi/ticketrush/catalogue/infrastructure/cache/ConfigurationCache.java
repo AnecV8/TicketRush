@@ -43,6 +43,9 @@ class ConfigurationCache implements CachingConfigurer {
                 .withInitialCacheConfigurations(Map.of(
                         "spectacles-a-venir", configuration(duree, json, liste),
                         "spectacle", configuration(duree, json, un)))
+                // Vidage reporté après la validation de la transaction : sinon une lecture faite entre le vidage et la
+                // validation remettrait l'ancienne liste en cache pour 5 s.
+                .transactionAware()
                 .build();
     }
 
