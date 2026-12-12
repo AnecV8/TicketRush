@@ -9,6 +9,7 @@ flowchart LR
   U --> P[Performance]
   U --> D[Disponibilité]
   U --> S[Sécurité]
+  U --> E[Équité]
   U --> O[Observabilité]
   U --> M[Modifiabilité]
   U --> DP[Déployabilité]
@@ -18,12 +19,15 @@ flowchart LR
   P --> P1[Latence de réservation] --> Q2["Q2 · p95 < 1 s (H,H)"]
   P --> P2[Absorption du pic] --> Q4["Q4 · File d'attente (H,M)"]
   P --> P3[Fraîcheur de l'analytique] --> Q6["Q6 · Vente visible < 5 s (H,H)"]
+  P --> P4[Consultation du catalogue] --> Q14["Q14 · Catalogue p95 < 300 ms (M,M)"]
 
   D --> D1[Panne d'un prestataire] --> Q3["Q3 · Paiement en panne (H,H)"]
   D --> D2[Panne d'une instance] --> Q7["Q7 · Reprise < 30 s (H,H)"]
   D --> D3[Reprise après panne] --> Q9["Q9 · Rattrapage analytique (M,M)"]
 
   S --> S1[Contrôle d'accès] --> Q5["Q5 · Requête sans jeton (H,M)"]
+  S --> S2[Abus et robots] --> Q13["Q13 · Doublons et jetons rejoués (H,M)"]
+  E --> E1[Ordre d'admission] --> Q12["Q12 · Admis dans l'ordre d'arrivée (H,M)"]
   O --> O1[Diagnostic] --> Q8["Q8 · Cause < 1 min (H,M)"]
   M --> M1[Ajout d'un consommateur] --> Q10["Q10 · Producteurs inchangés (M,M)"]
   DP --> DP1[Lancement local] --> Q11["Q11 · Une commande (M,B)"]
@@ -38,7 +42,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 | Q1  | Intégrité     | 50 000 acheteurs tentent de réserver les 5 000 places au même moment            | 0 place vendue deux fois, billets vendus ≤ 5 000                                                                                 | (H,H)    | Test de charge k6 et contrôle en base          |
 | Q2  | Performance   | Pendant le pic, un acheteur admis réserve une place                             | p95 < 1 s, moins de 1 % d'erreurs serveur                                                                                        | (H,H)    | Seuils k6                                      |
 | Q3  | Disponibilité | Le prestataire de paiement échoue ou ne répond plus pendant la vente            | 0 place perdue ni vendue deux fois, places libérées à l'expiration de la réservation temporaire, le reste du parcours fonctionne | (H,H)    | Injection de panne sur le prestataire simulé   |
-| Q4  | Performance   | 50 000 acheteurs arrivent dans la file d'attente en une minute                  | Position affichée en moins de 2 s (p95), admission dans l'ordre d'arrivée                                                        | (H,M)    | Test de charge k6                              |
+| Q4  | Performance   | 50 000 acheteurs arrivent dans la file d'attente en une minute                  | Position et temps d'attente affichés en moins de 2 s (p95), moins de 1 % d'erreurs serveur, aucun service ne redémarre           | (H,M)    | Test de charge k6                              |
 | Q5  | Sécurité      | Une requête de réservation arrive sans jeton valide                             | 100 % refusées par la passerelle (401) avant d'atteindre le service                                                              | (H,M)    | Test automatisé en CI                          |
 | Q6  | Performance   | Une vente est confirmée pendant le pic                                          | Visible sur le tableau de bord de l'organisateur en moins de 5 s (p95)                                                           | (H,H)    | Métrique de délai de bout en bout dans Grafana |
 | Q7  | Disponibilité | Une instance du service de réservation s'arrête pendant la vente                | La vente reprend en moins de 30 s, aucune réservation confirmée perdue                                                           | (H,H)    | Injection de panne (arrêt du conteneur)        |
@@ -46,6 +50,9 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 | Q9  | Disponibilité | Le service d'analytique redémarre après une panne                               | Il rattrape son retard depuis Redpanda, compteurs identiques à ceux de la réservation                                            | (M,M)    | Comparaison après redémarrage                  |
 | Q10 | Modifiabilité | Un nouveau consommateur d'événements est ajouté (par exemple des notifications) | Aucune modification des services producteurs                                                                                     | (M,M)    | Fonction de fitness sur les dépendances        |
 | Q11 | Déployabilité | Un membre lance le projet sur un poste neuf                                     | Tous les services prêts en moins de 5 min avec une seule commande, hors téléchargement des images                                | (M,B)    | Job « Infrastructure » de la CI                |
+| Q12 | Équité        | Deux acheteurs entrent dans la file d'attente à 100 ms d'écart pendant le pic   | Admis dans l'ordre d'arrivée : 0 inversion sur tout le test ; 0 réservation sans jeton d'admission valide                         | (H,M)    | Test de charge k6 : ordre d'admission comparé à l'ordre d'arrivée |
+| Q13 | Sécurité      | Un robot ouvre 1 000 sessions avec le même compte, ou rejoue un jeton d'admission expiré, falsifié ou émis pour un autre compte | Une seule position par compte et par vente ; 100 % des jetons invalides refusés                                                   | (H,M)    | Tests automatisés en CI et script k6 « robot » |
+| Q14 | Performance   | Pendant le pic, 50 000 acheteurs consultent la fiche de l'événement et le plan de salle | p95 < 300 ms, moins de 1 % d'erreurs ; une modification de l'organisateur visible en moins de 5 s                                 | (M,M)    | Seuils k6                                      |
 
 ## Détail des scénarios moteurs
 
@@ -88,3 +95,38 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : vente en cours
 - **Réponse** : le trafic bascule sur les instances restantes ; les réservations en cours sont reprises ou expirent proprement
 - **Mesure** : la vente reprend en moins de 30 s, aucune réservation confirmée perdue
+
+### Q4 — Absorption du pic par la file d'attente
+- **Source** : 50 000 acheteurs virtuels (k6), dont une partie recharge sa page
+- **Stimulus** : demandes d'entrée dans la file d'attente, toutes dans la minute qui suit l'ouverture
+- **Artefact** : passerelle et service File d'attente
+- **Environnement** : ouverture de la vente, charge maximale
+- **Réponse** : chaque acheteur reçoit une position et un temps d'attente estimé ; la réservation ne reçoit que le débit d'admission fixé, pas le pic
+- **Mesure** : position et temps d'attente affichés en moins de 2 s (p95), moins de 1 % d'erreurs serveur, aucun service ne redémarre
+- **Remarque** : une vraie mise en vente attire plusieurs centaines de milliers de personnes. 50 000 est ce qu'un seul poste peut simuler (contrainte T2) ; la file étant sans état dans le service (état dans Redis), on monte en charge en ajoutant des instances.
+
+### Q5 — Requête sans jeton valide
+- **Source** : client HTTP sans jeton, avec un jeton expiré ou signé par une autre clé
+- **Stimulus** : requête de réservation
+- **Artefact** : passerelle d'API
+- **Environnement** : fonctionnement normal et pic
+- **Réponse** : la passerelle refuse la requête (401) sans la transmettre au service ; le refus est compté dans une métrique
+- **Mesure** : 100 % des requêtes refusées, 0 requête reçue par le service Réservation
+
+### Q12 — Équité de l'admission
+- **Source** : deux acheteurs, ou le script k6 qui enregistre l'heure d'arrivée de chaque acheteur virtuel
+- **Stimulus** : entrées dans la file d'attente à 100 ms d'écart, après l'ouverture de la vente
+- **Artefact** : service File d'attente
+- **Environnement** : pic de la mise en vente
+- **Réponse** : les acheteurs sont admis dans l'ordre d'arrivée ; la réservation refuse toute demande sans jeton d'admission valide
+- **Mesure** : 0 inversion entre l'ordre d'arrivée et l'ordre d'admission sur tout le test ; 0 réservation sans jeton d'admission valide
+- **Remarque** : la règle pour les acheteurs arrivés avant l'ouverture (ordre d'arrivée ou tirage au sort) sera fixée par l'ADR de la file d'attente.
+
+### Q13 — Robots et rejeu de jetons
+- **Source** : robot ou acheteur malveillant
+- **Stimulus** : 1 000 sessions ouvertes avec le même compte ; jeton d'admission expiré, falsifié ou émis pour un autre compte
+- **Artefact** : passerelle, File d'attente, Réservation
+- **Environnement** : pic de la mise en vente
+- **Réponse** : une seule position par compte et par vente (une nouvelle entrée renvoie la position existante) ; jeton invalide refusé ; chaque tentative est journalisée et comptée dans une métrique
+- **Mesure** : 1 000 sessions ramenées à 1 position ; 100 % des jetons invalides refusés
+- **Remarque** : la création de nombreux comptes par un même robot n'est pas couverte par ce scénario ; elle sera traitée dans le modèle de menaces STRIDE (limitation de débit par adresse, preuve de travail ou CAPTCHA).
