@@ -1,6 +1,9 @@
 package fr.esgi.ticketrush.analytique;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -18,7 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -26,9 +34,11 @@ import org.testcontainers.redpanda.RedpandaContainer;
 
 /**
  * Le service complet avec un vrai PostgreSQL et un vrai Redpanda (mêmes images que docker-compose) :
- * les événements des contrats sont lus, comptés une seule fois, et un message illisible ne bloque rien (Q9).
+ * les événements des contrats sont lus, comptés une seule fois, un message illisible ne bloque rien (Q9),
+ * et le tableau de bord n'est montré qu'à l'organisateur du spectacle (ADR 0007, §4).
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers
 class AnalytiqueIntegrationTest {
 
@@ -42,6 +52,9 @@ class AnalytiqueIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MockMvc mvc;
 
     static void publier(String topic, String cle, String message) throws Exception {
         Properties config = new Properties();
@@ -128,5 +141,49 @@ class AnalytiqueIntegrationTest {
         assertThat(jdbc.queryForList("SELECT contenu FROM evenement_rejete", String.class))
                 .anyMatch(contenu -> contenu.contains("ceci n'est pas du JSON"))
                 .anyMatch(contenu -> contenu.contains("\"categorie\": \"fosse\"}"));
+    }
+
+    static RequestPostProcessor compte(UUID sub, String role) {
+        return jwt().jwt(j -> j.subject(sub.toString()).expiresAt(Instant.now().plusSeconds(300)))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    @Test
+    void le_tableau_de_bord_suit_les_ventes_et_n_est_montre_qu_a_l_organisateur() throws Exception {
+        UUID spectacleId = UUID.randomUUID();
+        UUID organisateurId = UUID.randomUUID();
+        UUID vente1 = UUID.randomUUID();
+        UUID vente2 = UUID.randomUUID();
+        String flux = "/api/analytique/spectacles/" + spectacleId + "/flux";
+
+        // Avant la lecture de VenteProgrammee : 404, comme pour un spectacle inconnu.
+        mvc.perform(get(flux).with(compte(organisateurId, "organisateur"))).andExpect(status().isNotFound());
+
+        publier("catalogue.evenements", spectacleId.toString(), venteProgrammee(spectacleId, organisateurId));
+        publier("reservation.evenements", vente1.toString(), venteConfirmee(vente1, spectacleId, "2026-11-24T18:00:10Z"));
+        attendre(() -> totaux(spectacleId), t -> ((Number) t.get("places")).longValue() >= 2);
+
+        MockHttpServletResponse reponse = mvc.perform(get(flux).with(compte(organisateurId, "organisateur")))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(reponse.getContentType()).startsWith("text/event-stream");
+        assertThat(reponse.getContentAsString()).contains("event:tableau").contains("\"places\":2");
+
+        // Une nouvelle vente arrive dans le flux déjà ouvert, sans le rouvrir.
+        publier("reservation.evenements", vente2.toString(), venteConfirmee(vente2, spectacleId, "2026-11-24T18:01:30Z"));
+        String contenu = attendre(() -> contenu(reponse), c -> c.contains("\"places\":4"));
+        assertThat(contenu).contains("\"places\":4").contains("\"montantCentimes\":22000");
+
+        // Un autre organisateur : 404 sans dire que le spectacle existe. Un acheteur : 403. Sans jeton : 401.
+        mvc.perform(get(flux).with(compte(UUID.randomUUID(), "organisateur"))).andExpect(status().isNotFound());
+        mvc.perform(get(flux).with(compte(organisateurId, "acheteur"))).andExpect(status().isForbidden());
+        mvc.perform(get(flux)).andExpect(status().isUnauthorized());
+    }
+
+    static String contenu(MockHttpServletResponse reponse) {
+        try {
+            return reponse.getContentAsString();
+        } catch (java.io.UnsupportedEncodingException erreur) {
+            throw new IllegalStateException(erreur);
+        }
     }
 }

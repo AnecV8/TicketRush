@@ -18,13 +18,13 @@ Infrastructure :
 
 Services applicatifs :
 
-| Service        | Construit depuis      | Rôle                                                                                                               | Port hôte                                     | Démarre quand                                                                |
-|----------------|-----------------------|--------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|------------------------------------------------------------------------------|
-| `passerelle`   | `src/passerelle`      | Seul point d'entrée HTTP, vérifie le jeton d'accès (ADR 0004, ADR 0008)                                            | 8080 (variable `TICKETRUSH_PASSERELLE_PORT`)  | `keycloak` est prêt                                                          |
-| `catalogue`    | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009)                               | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
-| `file-attente` | `src/file-attente`    | File d'attente des ventes dans Redis, admission de N acheteurs par seconde et jeton d'admission (ADR 0010)         | Aucun : joignable par la passerelle seulement | `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré    |
-| `analytique`   | `src/analytique`      | Agrégats des ventes pour le tableau de bord, lus sur `catalogue.evenements` et `reservation.evenements` (ADR 0007) | Aucun : joignable par la passerelle seulement | `postgres` et `redpanda` sont prêts, `observabilite` est démarré             |
-| `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                        | 8099                                          | `observabilite` est démarré                                                  |
+| Service        | Construit depuis      | Rôle                                                                                                              | Port hôte                                     | Démarre quand                                                                |
+|----------------|-----------------------|-------------------------------------------------------------------------------------------------------------------|-----------------------------------------------|------------------------------------------------------------------------------|
+| `passerelle`   | `src/passerelle`      | Seul point d'entrée HTTP, vérifie le jeton d'accès (ADR 0004, ADR 0008)                                           | 8080 (variable `TICKETRUSH_PASSERELLE_PORT`)  | `keycloak` est prêt                                                          |
+| `catalogue`    | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009)                              | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
+| `file-attente` | `src/file-attente`    | File d'attente des ventes dans Redis, admission de N acheteurs par seconde et jeton d'admission (ADR 0010)        | Aucun : joignable par la passerelle seulement | `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré    |
+| `analytique`   | `src/analytique`      | Agrégats des ventes lus sur `catalogue.evenements` et `reservation.evenements`, tableau de bord en SSE (ADR 0007) | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
+| `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                       | 8099                                          | `observabilite` est démarré                                                  |
 
 Chaque service applicatif a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL.
 
@@ -82,7 +82,7 @@ La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubunt
 | Infrastructure                                                                                                 | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
 | Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`, `analytique`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
-Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue et de la file d'attente remplacent Keycloak par un faux serveur ou par des jetons de test. Or la passerelle, le catalogue et la file d'attente dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
+Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Or ces quatre services dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
 
 ## 7.5 Cible de production (hypothèse, non déployée)
 
