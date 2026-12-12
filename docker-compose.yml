@@ -69,6 +69,19 @@ services:
     image: grafana/otel-lgtm:0.8.1
     ports: ["3000:3000", "4317:4317", "4318:4318"]
 
+  passerelle:
+    build: ./src/passerelle
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: passerelle
+    ports: ["${TICKETRUSH_PASSERELLE_PORT:-8080}:8080"]
+    mem_limit: 512m
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      observabilite:
+        condition: service_started
+
   gabarit:
     build: ./src/gabarit-service
     profiles: [gabarit]
