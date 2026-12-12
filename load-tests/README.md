@@ -57,3 +57,25 @@ docker exec ticketrush-redpanda-1 rpk topic consume file-attente.evenements -o :
 **Résultat (12/12/2026)** : 6 000 arrivées en une minute, services démarrés à froid, **0 inversion** et aucune double admission. ✅
 
 Le premier essai avait échoué (358 comptes admis deux fois) : un tour d'admission durait plus que son verrou, et deux tours se chevauchaient. Le verrou est maintenant tenu pendant tout le tour (ADR 0010).
+
+## Q13 : robots
+
+[`q13-robots.js`](q13-robots.js) joue un robot avec le compte `acheteur1` :
+
+1. il ouvre 1 000 sessions (100 en même temps) dans la salle d'attente d'une vente : chacune doit être ramenée à la position existante ;
+2. il essaie de réserver avec des jetons d'admission invalides, fabriqués par [`generer-jetons-robot.mjs`](generer-jetons-robot.mjs) avec la clé de test de la file d'attente (dette D16) : jeton absent, illisible, falsifié, d'un autre émetteur, expiré ou d'un autre compte. Chacun doit être refusé (403).
+
+Pas besoin de `docker-compose.charge.yml` : le robot utilise un vrai compte Keycloak.
+
+```powershell
+docker compose up -d --wait
+node load-tests/generer-jetons-robot.mjs
+docker run --rm --network ticketrush_default -v "${PWD}/load-tests:/scripts" -w /scripts `
+  -e PASSERELLE=http://passerelle:8080 -e KEYCLOAK=http://keycloak:8080 `
+  grafana/k6 run q13-robots.js
+docker exec ticketrush-redpanda-1 rpk topic consume file-attente.evenements -o :end -f '%v\n' | node load-tests/verifier-q13.mjs
+```
+
+[`verifier-q13.mjs`](verifier-q13.mjs) vérifie sur les événements de la file que chaque compte n'a qu'une entrée et au plus une admission par vente.
+
+**Résultat (12/12/2026)** : 1 001 sessions ramenées à 1 position (1 000 entrées en double), et 1 200 jetons d'admission invalides refusés sur 1 200, chacun journalisé par la passerelle avec son motif. ✅

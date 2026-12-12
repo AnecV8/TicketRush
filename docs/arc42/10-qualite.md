@@ -131,4 +131,5 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : pic de la mise en vente
 - **Réponse** : une seule position par compte et par vente (une nouvelle entrée renvoie la position existante) ; jeton invalide refusé ; chaque tentative est journalisée et comptée dans une métrique
 - **Mesure** : 1 000 sessions ramenées à 1 position ; 100 % des jetons invalides refusés
-- **Remarque** : la création de nombreux comptes par un même robot n'est pas couverte par ce scénario ; elle sera traitée dans le modèle de menaces STRIDE (limitation de débit par adresse, preuve de travail ou CAPTCHA).
+- **Résultat mesuré** (12/12/2026, script k6 « robot ») : ✅ 1 001 sessions du même compte ramenées à **1 position** (1 000 entrées en double) ; **1 200 sur 1 200** jetons d'admission invalides refusés (absent, illisible, falsifié, autre émetteur, expiré, autre compte), chacun journalisé avec son motif. Méthode : [load-tests](../../load-tests/README.md).
+- **Remarque** : la création de nombreux comptes par un même robot n'est pas couverte par ce scénario (risque R14) ; elle sera traitée dans le modèle de menaces STRIDE (limitation de débit par adresse, preuve de travail ou CAPTCHA).
