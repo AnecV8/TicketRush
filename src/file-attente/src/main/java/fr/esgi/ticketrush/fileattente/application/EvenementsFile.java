@@ -10,9 +10,11 @@ import java.util.UUID;
  */
 public interface EvenementsFile {
 
-    void acheteurEntre(UUID spectacleId, String compte, double rang, boolean salleAttente);
+    // moment = heure du fait métier (arrivée de l'acheteur, tour d'admission), et non heure de l'envoi.
 
-    void entreeEnDouble(UUID spectacleId, String compte);
+    void acheteurEntre(UUID spectacleId, String compte, double rang, boolean salleAttente, Instant moment);
 
-    void acheteurAdmis(UUID spectacleId, String compte, double rang, Instant admisJusqua);
+    void entreeEnDouble(UUID spectacleId, String compte, Instant moment);
+
+    void acheteurAdmis(UUID spectacleId, String compte, double rang, Instant admisJusqua, Instant moment);
 }

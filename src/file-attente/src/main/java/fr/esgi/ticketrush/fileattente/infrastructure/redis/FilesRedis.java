@@ -76,6 +76,11 @@ class FilesRedis implements Files {
     }
 
     @Override
+    public void rendreLeTourAdmission(UUID spectacleId) {
+        redis.delete("tour:" + spectacleId);
+    }
+
+    @Override
     public List<EnTete> premiers(UUID spectacleId, int n) {
         var premiers = redis.opsForZSet().rangeWithScores(cleFile(spectacleId), 0, n - 1);
         return premiers == null ? List.of() : premiers.stream().map(t -> new EnTete(t.getValue(), t.getScore())).toList();

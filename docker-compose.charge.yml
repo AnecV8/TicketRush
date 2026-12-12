@@ -1,0 +1,7 @@
+# Test de charge uniquement (load-tests/README.md) : Keycloak importe le realm « charge »,
+# qui fait aussi confiance à une clé de test générée sur le poste. Ne jamais l'utiliser hors du test.
+#   docker compose -f docker-compose.yml -f docker-compose.charge.yml up -d --wait
+services:
+  keycloak:
+    volumes:
+      - ./load-tests/keycloak-charge:/opt/keycloak/data/import:ro
