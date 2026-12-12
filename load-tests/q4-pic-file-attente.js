@@ -33,6 +33,8 @@ export const options = {
   thresholds: {
     'http_req_duration{nom:entree}': ['p(95)<2000'],
     'http_req_failed{nom:entree}': ['rate<0.01'],
+    // Arrivées que k6 n'a pas pu lancer (plus d'acheteur virtuel libre) : elles ne sont pas des erreurs HTTP.
+    dropped_iterations: ['count==0'],
   },
 };
 
