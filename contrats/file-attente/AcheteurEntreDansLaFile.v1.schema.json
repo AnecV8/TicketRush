@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AcheteurEntreDansLaFile v1",
+  "description": "Un acheteur a pris place dans la file d'une vente, pour la première fois. Publié sur file-attente.evenements, clé = spectacleId. Consommé par l'analytique (longueur de la file, R6) ; avec AcheteurAdmis, il permet de vérifier l'ordre d'admission (Q12).",
+  "type": "object",
+  "required": ["spectacleId", "compteId", "rang", "salleAttente"],
+  "properties": {
+    "spectacleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "compteId": {
+      "description": "Compte de l'acheteur : le sub de son jeton Keycloak (identifiant pseudonyme, jamais le nom ni l'e-mail)",
+      "type": "string",
+      "format": "uuid"
+    },
+    "rang": {
+      "description": "Score de l'acheteur dans la file : plus petit = admis plus tôt. Tirage au sort entre 0 et 1 dans la salle d'attente, numéro d'arrivée (1, 2, 3…) après l'ouverture (ADR 0010)",
+      "type": "number",
+      "minimum": 0
+    },
+    "salleAttente": {
+      "description": "Vrai si l'acheteur est arrivé avant l'ouverture, dans la salle d'attente (rang tiré au sort)",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

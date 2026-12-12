@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AcheteurAdmis v1",
+  "description": "Un acheteur a quitté la file : il a reçu son jeton d'admission et peut réserver jusqu'à son expiration. Le jeton lui-même n'est jamais publié. Publié sur file-attente.evenements, clé = spectacleId. Consommé par l'analytique (admissions par seconde, R6, et ordre d'admission, Q12).",
+  "type": "object",
+  "required": ["spectacleId", "compteId", "rang", "admisJusqua"],
+  "properties": {
+    "spectacleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "compteId": {
+      "description": "Compte de l'acheteur : le sub de son jeton Keycloak",
+      "type": "string",
+      "format": "uuid"
+    },
+    "rang": {
+      "description": "Le même rang que dans AcheteurEntreDansLaFile",
+      "type": "number",
+      "minimum": 0
+    },
+    "admisJusqua": {
+      "description": "Expiration du jeton d'admission, ISO 8601 en UTC",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "additionalProperties": false
+}

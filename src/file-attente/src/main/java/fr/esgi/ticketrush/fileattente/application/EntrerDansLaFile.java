@@ -16,11 +16,14 @@ import fr.esgi.ticketrush.fileattente.domaine.Vente;
 public class EntrerDansLaFile {
 
     private final Files files;
+    private final EvenementsFile evenements;
     private final Clock horloge;
     private final int debitParSeconde;
 
-    public EntrerDansLaFile(Files files, Clock horloge, @Value("${ticketrush.file-attente.debit-par-seconde}") int debitParSeconde) {
+    public EntrerDansLaFile(Files files, EvenementsFile evenements, Clock horloge,
+                            @Value("${ticketrush.file-attente.debit-par-seconde}") int debitParSeconde) {
         this.files = files;
+        this.evenements = evenements;
         this.horloge = horloge;
         this.debitParSeconde = debitParSeconde;
     }
@@ -34,8 +37,16 @@ public class EntrerDansLaFile {
             return PlaceDansLaFile.admis(jeton.get()); // déjà admis : il ne repasse pas dans la file
         }
         if (files.position(spectacleId, compte).isEmpty()) {
-            long numero = vente.etape(maintenant) == Vente.Etape.OUVERTE ? files.prochainNumero(spectacleId) : 0;
-            files.ajouterSiAbsent(spectacleId, compte, vente.rang(maintenant, numero, ThreadLocalRandom.current().nextDouble()));
+            boolean salleAttente = vente.etape(maintenant) != Vente.Etape.OUVERTE;
+            long numero = salleAttente ? 0 : files.prochainNumero(spectacleId);
+            double rang = vente.rang(maintenant, numero, ThreadLocalRandom.current().nextDouble());
+            if (files.ajouterSiAbsent(spectacleId, compte, rang)) {
+                evenements.acheteurEntre(spectacleId, compte, rang, salleAttente);
+            } else {
+                evenements.entreeEnDouble(spectacleId, compte); // deux demandes simultanées du même compte
+            }
+        } else {
+            evenements.entreeEnDouble(spectacleId, compte);
         }
         return place(vente, maintenant, files.position(spectacleId, compte).orElseThrow());
     }

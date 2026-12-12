@@ -18,8 +18,8 @@ public interface Files {
     /** Numéro d'arrivée suivant pour cette vente (1, 2, 3…), unique même avec plusieurs instances. */
     long prochainNumero(UUID spectacleId);
 
-    /** Ajoute le compte avec ce rang, sauf s'il est déjà dans la file : un compte = une position (Q13). */
-    void ajouterSiAbsent(UUID spectacleId, String compte, double rang);
+    /** Ajoute le compte avec ce rang, sauf s'il est déjà dans la file : un compte = une position (Q13). Vrai s'il a été ajouté. */
+    boolean ajouterSiAbsent(UUID spectacleId, String compte, double rang);
 
     /** Position du compte (1 = prochain admis), vide s'il n'est pas dans la file. */
     Optional<Long> position(UUID spectacleId, String compte);
@@ -29,8 +29,8 @@ public interface Files {
     /** Verrou d'une seconde : une seule instance admet pour une vente donnée, même si le service est lancé plusieurs fois. */
     boolean prendreLeTourAdmission(UUID spectacleId, Duration duree);
 
-    /** Lit les n premiers de la file, dans l'ordre, sans les retirer (ZRANGE). */
-    List<String> premiers(UUID spectacleId, int n);
+    /** Lit les n premiers de la file avec leur rang, dans l'ordre, sans les retirer (ZRANGE WITHSCORES). */
+    List<EnTete> premiers(UUID spectacleId, int n);
 
     /** Garde le jeton d'admission du compte pendant sa durée de validité. */
     void admettre(UUID spectacleId, String compte, String jetonAdmission, Duration validite);

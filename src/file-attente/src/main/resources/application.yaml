@@ -13,6 +13,11 @@ spring:
     consumer:
       group-id: file-attente
       auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        # Envoi direct (ADR 0010) : si Redpanda est injoignable, le fil d'envoi n'attend pas plus d'1 s par événement.
+        max.block.ms: 1000
   mvc:
     problemdetails:
       enabled: true
@@ -20,6 +25,7 @@ spring:
 ticketrush:
   file-attente:
     # Débit d'admission N (ADR 0010, point chaud H2) : à fixer avec la capacité mesurée de la réservation.
+    topic: file-attente.evenements
     debit-par-seconde: ${TICKETRUSH_DEBIT_ADMISSION:50}
     duree-jeton-admission: 10m
     # Clé privée de signature du jeton d'admission (ADR 0006). Clé de TEST versionnée dans le dépôt : dette D16.

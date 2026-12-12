@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EntreeEnDoubleRamenee v1",
+  "description": "Un compte déjà dans la file a demandé à y entrer de nouveau (autre onglet, robot) : il garde sa position (Q13). Publié sur file-attente.evenements, clé = spectacleId. Consommé par l'analytique (indicateur de robots).",
+  "type": "object",
+  "required": ["spectacleId", "compteId"],
+  "properties": {
+    "spectacleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "compteId": {
+      "description": "Compte de l'acheteur : le sub de son jeton Keycloak",
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "additionalProperties": false
+}

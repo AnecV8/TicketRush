@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.UUID;
 
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,10 +26,16 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.redpanda.RedpandaContainer;
 
+import fr.esgi.ticketrush.fileattente.application.EntrerDansLaFile;
 import fr.esgi.ticketrush.fileattente.application.Files;
 import fr.esgi.ticketrush.fileattente.domaine.Vente;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
-/** La file apprend les ventes en lisant VenteProgrammee sur un vrai Redpanda (R2), en lecteur tolérant. */
+/**
+ * Avec un vrai Redpanda : la file apprend les ventes en lisant VenteProgrammee (R2), en lecteur tolérant,
+ * et publie ses propres événements sur file-attente.evenements (R6).
+ */
 @SpringBootTest(properties = "ticketrush.file-attente.admission-automatique=false")
 @Testcontainers
 class EcouteCatalogueIntegrationTest {
@@ -39,6 +50,12 @@ class EcouteCatalogueIntegrationTest {
 
     @Autowired
     Files files;
+
+    @Autowired
+    EntrerDansLaFile entree;
+
+    @Autowired
+    JsonMapper json;
 
     static void publier(String cle, String message) throws Exception {
         Properties config = new Properties();
@@ -93,5 +110,42 @@ class EcouteCatalogueIntegrationTest {
         assertThat(attendreLaVente(spectacleId)).contains(new Vente(spectacleId, ouverture));
         Thread.sleep(Duration.ofSeconds(1));
         assertThat(files.vente(spectacleId)).contains(new Vente(spectacleId, ouverture));
+    }
+
+    @Test
+    void l_entree_dans_la_file_est_publiee_dans_l_enveloppe_commune() throws Exception {
+        UUID spectacleId = UUID.randomUUID();
+        String compte = UUID.randomUUID().toString();
+        files.enregistrerVente(new Vente(spectacleId, Instant.now().minusSeconds(60)));
+
+        entree.entrer(spectacleId, compte);
+
+        JsonNode evenement = lireEvenement(spectacleId.toString());
+        assertThat(evenement.get("type").asString()).isEqualTo("AcheteurEntreDansLaFile");
+        assertThat(evenement.get("version").asInt()).isEqualTo(1);
+        assertThat(evenement.get("source").asString()).isEqualTo("file-attente");
+        assertThat(evenement.get("data").get("compteId").asString()).isEqualTo(compte);
+        assertThat(evenement.get("data").get("rang").asDouble()).isEqualTo(1.0);
+        assertThat(evenement.get("data").get("salleAttente").asBoolean()).isFalse();
+    }
+
+    /** Lit file-attente.evenements jusqu'à trouver le message de cette clé (30 s au plus). */
+    JsonNode lireEvenement(String cle) {
+        Properties config = new Properties();
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, REDPANDA.getBootstrapServers());
+        config.put(ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID());
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        try (KafkaConsumer<String, String> consommateur = new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
+            consommateur.subscribe(List.of("file-attente.evenements"));
+            Instant limite = Instant.now().plusSeconds(30);
+            while (Instant.now().isBefore(limite)) {
+                for (ConsumerRecord<String, String> message : consommateur.poll(Duration.ofMillis(500))) {
+                    if (cle.equals(message.key())) {
+                        return json.readTree(message.value());
+                    }
+                }
+            }
+        }
+        throw new AssertionError("Aucun événement publié pour " + cle);
     }
 }

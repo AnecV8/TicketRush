@@ -26,19 +26,21 @@ Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne do
 
 La file apprend l'existence d'une vente et son heure d'ouverture par l'événement `VenteProgrammee` du catalogue ([carte de contexte](../domaine/carte-de-contexte.md), R2).
 
-**Événements publiés** sur `file-attente.evenements` (R6, pour l'analytique) : `AcheteurEntreDansLaFile` (avec son rang), `EntreeEnDoubleRamenee` et `AcheteurAdmis` (avec son rang), décrits dans [l'Event Storming](../domaine/event-storming-acces.md). Leurs contrats seront dans `contrats/file-attente/`, ajoutés avec la publication, dans une PR suivante.
+**Événements publiés** sur `file-attente.evenements` (R6, pour l'analytique) : `AcheteurEntreDansLaFile` (avec son rang), `EntreeEnDoubleRamenee` et `AcheteurAdmis` (avec son rang), décrits dans [l'Event Storming](../domaine/event-storming-acces.md). Leurs contrats sont dans [`contrats/file-attente/`](../../contrats/file-attente/). Clé = `spectacleId`, pour garder l'ordre d'une vente. L'envoi est **direct**, juste après l'écriture dans Redis, et confié à un fil d'envoi séparé : ni la requête de l'acheteur ni le tour d'admission n'attendent Redpanda, même s'il est injoignable. Le topic garde ses messages 7 jours, de quoi couvrir la vente et son analyse ([ADR 0007](0007-traitement-flux-analytique.md)).
 
 ## Alternatives écartées
 - **Ordre d'arrivée dès l'ouverture de la salle d'attente** : récompense les robots, qui arrivent toujours les premiers (H1).
 - **Tirage au sort pour tout le monde** : contredit Q12 après l'ouverture, et un acheteur ne comprend pas pourquoi un autre arrivé après lui passe devant.
 - **File dans PostgreSQL** : 50 000 écritures et des lectures de position répétées dans la minute, sur l'instance partagée avec la réservation (Q2).
 - **Pas de file, limiter seulement le débit à la passerelle** : les acheteurs refusés réessaient au hasard, sans ordre ni position affichée (Q4, Q12).
+- **Boîte d'envoi comme le catalogue ([ADR 0009](0009-boite-envoi-catalogue.md))** : la file n'a pas de base PostgreSQL, et Redis ne partage pas de transaction avec Redpanda. Il faudrait une boîte d'envoi dans Redis et un relais : trop de complexité pour des événements qui servent aux statistiques, pas à l'argent.
 
 ## Conséquences
 - **+** La réservation reçoit environ N nouveaux acheteurs par seconde (Q2). Avec plusieurs instances décalées, deux tours peuvent tomber dans la même seconde : le débit reste borné, mais pas strictement à N.
 - **+** L'ordre est vérifiable : les événements d'entrée et d'admission portent le rang de l'acheteur, Q12 se mesure en les comparant.
 - **+** Un compte égale une position (Q13), et un jeton d'admission ne se fabrique pas sans la clé privée de la file.
 - **−** Redis tourne sans persistance en local : s'il redémarre pendant la vente, la file est perdue et les acheteurs doivent revenir.
+- **−** Si Redpanda est indisponible, les événements de cette période sont perdus (journalisés, pas renvoyés) : l'acheteur garde sa place, mais l'analytique sous-compte et la vérification de Q12 est incomplète pour cette période.
 - **−** Les abandons (`AcheteurAAbandonne`) ne sont pas détectés : un acheteur qui a fermé la page est quand même admis et occupe une des N places du tour. Avec beaucoup d'abandons, le débit réel baisse (risque R3).
 - **−** Un acheteur qui ouvre plusieurs comptes a plusieurs places : la file ne le voit pas (limite de Q13, à traiter avec l'anti-robots).
 - **Point de sensibilité** : N. Trop haut, la réservation sature (Q2) ; trop bas, l'attente s'allonge et des places restent invendues (risque R3 de la section 11).
