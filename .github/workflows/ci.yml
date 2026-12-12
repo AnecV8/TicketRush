@@ -33,6 +33,33 @@ jobs:
           structurizr/structurizr:2026.10.26
           validate -workspace /usr/local/structurizr/workspace.dsl
 
+  contrats:
+    name: Contrats d'événements
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: ${{ github.base_ref || 'main' }}
+    defaults:
+      run:
+        working-directory: contrats
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: contrats/package-lock.json
+
+      - name: Fetch base branch
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+
+      - name: Install validator
+        run: npm ci
+
+      - name: Validate examples and check compatibility with base branch
+        run: node verifier.mjs "origin/${BASE}"
+
   infra:
     name: Infrastructure
     runs-on: ubuntu-latest
@@ -58,3 +85,30 @@ jobs:
       - name: Stop services
         if: always()
         run: docker compose down -v
+
+  java:
+    name: Service Java (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gabarit-service]
+    defaults:
+      run:
+        working-directory: src/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: src/${{ matrix.service }}/pom.xml
+
+      - name: Build, tests and ArchUnit fitness function
+        run: mvn -B verify
+
+      - name: Build Docker image
+        run: docker build -t ticketrush/${{ matrix.service }} .
