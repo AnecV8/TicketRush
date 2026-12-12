@@ -9,7 +9,7 @@ Scénario(s) de qualité concerné(s) : Q2, Q4, Q12, Q13
 ## Contexte
 À l'ouverture d'une vente, 50 000 acheteurs arrivent en une minute pour 5 000 places (Q4). Si tous réservaient en même temps, la réservation saturerait (Q2). La file d'attente est le contrôle d'admission décidé dans l'[ADR 0005](0005-style-architectural.md) : elle laisse entrer les acheteurs dans la réservation à un débit qu'elle supporte.
 
-Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne donner qu'une place dans la file à un même compte, et refuser les jetons d'admission rejoués ou falsifiés (Q13). Deux questions restaient ouvertes dans l'[Event Storming](../domaine/event-storming-acces.md) : l'ordre des acheteurs arrivés avant l'ouverture (H1) et le débit d'admission (H2). Le jeton d'admission est fixé par l'[ADR 0006](0006-securite-oidc-jetons-signes.md).
+Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne donner qu'une place dans la file à un même compte, et refuser les jetons d'admission falsifiés ou présentés par un autre compte (Q13). Deux questions restaient ouvertes dans l'[Event Storming](../domaine/event-storming-acces.md) : l'ordre des acheteurs arrivés avant l'ouverture (H1) et le débit d'admission (H2). Le jeton d'admission est fixé par l'[ADR 0006](0006-securite-oidc-jetons-signes.md).
 
 ## Décision
 **Stockage : Redis**, déjà dans la stack ([ADR 0003](0003-stack-technique.md)). Une file par vente est un ensemble trié (*sorted set*) : le membre est le compte de l'acheteur (`sub` de son jeton), le score son rang. La position se lit en une commande (`ZRANK`), en mémoire, ce qui tient le pic de Q4.
@@ -20,11 +20,13 @@ Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne do
 - Après l'ouverture, le rang est l'**ordre d'arrivée**, donné par un compteur Redis (`INCR`) : deux acheteurs à 100 ms d'écart sont admis dans cet ordre (Q12).
 
 **Admission :**
-- Chaque seconde, la file admet les **N premiers** (H2). N est un paramètre de configuration, fixé à partir de la capacité de la réservation mesurée par Sihem, puis vérifié par le test k6.
+- Chaque seconde, la file admet les **N premiers** (H2). Un verrou Redis court fait qu'une seule instance admet à la fois pour une vente. Le jeton de chaque admis est enregistré avant qu'il soit retiré de la file : il n'est jamais ni dans la file ni admis. N est un paramètre de configuration, fixé à partir de la capacité de la réservation mesurée par Sihem, puis vérifié par le test k6.
 - Un acheteur admis reçoit un **jeton d'admission** (ADR 0006) : un JWT signé ES256 par la clé privée de la file, qui contient son compte, la vente, un identifiant unique et une expiration à 10 minutes.
 - Le temps d'attente affiché vaut `position / N` secondes.
 
 La file apprend l'existence d'une vente et son heure d'ouverture par l'événement `VenteProgrammee` du catalogue ([carte de contexte](../domaine/carte-de-contexte.md), R2).
+
+**Événements publiés** sur `file-attente.evenements` (R6, pour l'analytique) : `AcheteurEntreDansLaFile` (avec son rang), `EntreeEnDoubleRamenee` et `AcheteurAdmis` (avec son rang), décrits dans [l'Event Storming](../domaine/event-storming-acces.md). Leurs contrats seront dans `contrats/file-attente/`, ajoutés avec la publication, dans une PR suivante.
 
 ## Alternatives écartées
 - **Ordre d'arrivée dès l'ouverture de la salle d'attente** : récompense les robots, qui arrivent toujours les premiers (H1).
@@ -33,9 +35,10 @@ La file apprend l'existence d'une vente et son heure d'ouverture par l'événeme
 - **Pas de file, limiter seulement le débit à la passerelle** : les acheteurs refusés réessaient au hasard, sans ordre ni position affichée (Q4, Q12).
 
 ## Conséquences
-- **+** La réservation ne reçoit jamais plus de N nouveaux acheteurs par seconde (Q2).
-- **+** L'ordre est vérifiable : le rang de chaque acheteur est stocké, Q12 se mesure en comparant rang et admission.
+- **+** La réservation reçoit environ N nouveaux acheteurs par seconde (Q2). Avec plusieurs instances décalées, deux tours peuvent tomber dans la même seconde : le débit reste borné, mais pas strictement à N.
+- **+** L'ordre est vérifiable : les événements d'entrée et d'admission portent le rang de l'acheteur, Q12 se mesure en les comparant.
 - **+** Un compte égale une position (Q13), et un jeton d'admission ne se fabrique pas sans la clé privée de la file.
 - **−** Redis tourne sans persistance en local : s'il redémarre pendant la vente, la file est perdue et les acheteurs doivent revenir.
+- **−** Les abandons (`AcheteurAAbandonne`) ne sont pas détectés : un acheteur qui a fermé la page est quand même admis et occupe une des N places du tour. Avec beaucoup d'abandons, le débit réel baisse (risque R3).
 - **−** Un acheteur qui ouvre plusieurs comptes a plusieurs places : la file ne le voit pas (limite de Q13, à traiter avec l'anti-robots).
 - **Point de sensibilité** : N. Trop haut, la réservation sature (Q2) ; trop bas, l'attente s'allonge et des places restent invendues (risque R3 de la section 11).
