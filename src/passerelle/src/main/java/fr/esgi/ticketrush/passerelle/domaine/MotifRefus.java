@@ -10,7 +10,14 @@ public enum MotifRefus {
     EXPIRE("expire"),
     SIGNATURE("signature"),
     AUDIENCE("audience"),
-    AUTRE("autre");
+    AUTRE("autre"),
+    // Jeton d'admission (ADR 0006, ADR 0010)
+    ADMISSION_ABSENTE("admission_absente"),
+    ADMISSION_ILLISIBLE("admission_illisible"),
+    ADMISSION_SIGNATURE("admission_signature"),
+    ADMISSION_EMETTEUR("admission_emetteur"),
+    ADMISSION_EXPIREE("admission_expiree"),
+    ADMISSION_AUTRE_COMPTE("admission_autre_compte");
 
     private final String code;
 
