@@ -38,8 +38,9 @@ workspace "TicketRush" {
     reservation -> paiement "Débite le client" "HTTPS"
 
     catalogue -> redpanda "Publie catalogue.evenements" "Kafka" "Evenement"
+    fileAttente -> redpanda "Publie file-attente.evenements" "Kafka" "Evenement"
     reservation -> redpanda "Publie reservation.evenements, consomme catalogue.evenements" "Kafka" "Evenement"
-    analytique -> redpanda "Consomme reservation.evenements" "Kafka" "Evenement"
+    analytique -> redpanda "Consomme reservation.evenements et file-attente.evenements" "Kafka" "Evenement"
 
     passerelle -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
     catalogue -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
