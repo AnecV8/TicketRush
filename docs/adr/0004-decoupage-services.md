@@ -11,19 +11,19 @@ TicketRush doit vendre 5 000 places à 50 000 acheteurs arrivés en même temps,
 Le projet compte quatre modules : Catalogue, File d'attente, Réservation et paiement, Analytique temps réel. Ils sont développés en parallèle par trois personnes.
 Les modules n'ont ni la même charge ni les mêmes pannes : au pic, la file d'attente reçoit tout le monde, la réservation seulement les acheteurs admis, et le prestataire de paiement peut tomber (Q3) sans que le reste doive s'arrêter.
 La documentation déjà acceptée suppose un service par module : un nom `OTEL_SERVICE_NAME` et un topic `<contexte>.evenements` par module ([section 8](../arc42/08-concepts-transverses.md)), un conteneur par service ([section 7](../arc42/07-vue-deploiement.md)).
-Cet ADR fixe les frontières et dit ce que chaque service possède. Le style d'ensemble (services communiquant par événements, CQRS pour le catalogue) relève de l'ADR « Style architectural », confié au rôle B et pas encore écrit : les deux ADR doivent rester cohérents.
+Cet ADR fixe les frontières et dit ce que chaque service possède. Le style d'ensemble (services communiquant par événements) est fixé par l'[ADR 0005](0005-style-architectural.md) ; les patterns propres à un seul service, comme le CQRS du catalogue, ont leur propre ADR.
 
 ## Décision
 Chaque contexte délimité devient un service Spring Boot déployé à part, qui possède ses données et publie ses faits dans son propre topic Redpanda ([ADR 0001](0001-broker-evenements.md)).
 Une passerelle d'API est le seul point d'entrée HTTP, et Keycloak gère l'identité.
 
-| Contexte délimité       | Service (`OTEL_SERVICE_NAME`) | Topic publié              | Données possédées                                                     | Rôle |
-|-------------------------|-------------------------------|---------------------------|-----------------------------------------------------------------------|------|
-| Catalogue               | `catalogue`                   | `catalogue.evenements`    | Spectacles, salles et places (PostgreSQL)                             | B    |
-| File d'attente          | `file-attente`                | `file-attente.evenements` | Ordre d'arrivée et positions (Redis)                                  | B    |
-| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations et outbox (PostgreSQL), blocages de places (Redis)       | A    |
-| Analytique temps réel   | `analytique`                  | Aucun, consommateur seul  | Agrégats des ventes, stockage choisi par l'ADR « Traitement de flux » | C    |
-| —                       | `passerelle`                  | Aucun                     | Aucune                                                                | B    |
+| Contexte délimité       | Service (`OTEL_SERVICE_NAME`) | Topic publié              | Données possédées                                                     | Responsable |
+|-------------------------|-------------------------------|---------------------------|-----------------------------------------------------------------------|-------------|
+| Catalogue               | `catalogue`                   | `catalogue.evenements`    | Spectacles, salles et places (PostgreSQL)                             | Basma       |
+| File d'attente          | `file-attente`                | `file-attente.evenements` | Ordre d'arrivée et positions (Redis)                                  | Basma       |
+| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations et outbox (PostgreSQL), blocages de places (Redis)       | Sihem       |
+| Analytique temps réel   | `analytique`                  | Aucun, consommateur seul  | Agrégats des ventes, stockage choisi par l'ADR « Traitement de flux » | Mariam      |
+| —                       | `passerelle`                  | Aucun                     | Aucune                                                                | Basma       |
 
 Règles qui découlent de ce découpage :
 
@@ -47,4 +47,4 @@ Règles qui découlent de ce découpage :
 - **−** Cohérence à terme : la copie du catalogue dans la réservation peut être en retard de quelques instants ; l'acheteur doit recevoir un refus explicite si une place n'est plus disponible.
 - **−** Chaque événement est un contrat entre équipes : un changement incompatible demande une nouvelle version ([section 8](../arc42/08-concepts-transverses.md)).
 - **−** L'isolation des données repose sur les droits PostgreSQL et les préfixes Redis, pas sur des instances séparées : si l'unique instance PostgreSQL tombe, le catalogue et la réservation s'arrêtent ensemble.
-- **−** Si l'ADR « Style architectural » retient un autre style, cet ADR sera remplacé.
+- **−** Si l'[ADR 0005](0005-style-architectural.md) change de style, cet ADR sera remplacé.
