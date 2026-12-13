@@ -102,6 +102,58 @@ Ces règles sont vérifiées automatiquement par une fonction de fitness sur la 
 
 ## Sécurité
 
+Les décisions sont dans l'[ADR 0006](../adr/0006-securite-oidc-jetons-signes.md) ; cette rubrique dit ce que chaque service applique. Aucun service ne fait confiance à une requête parce qu'elle vient du réseau interne : la passerelle vérifie, puis chaque service vérifie à nouveau.
+
+### Jetons
+
+| Jeton             | Émis par                                                 | Signature                                   | Durée  | Vérifié par                                                    |
+|-------------------|----------------------------------------------------------|---------------------------------------------|--------|----------------------------------------------------------------|
+| Jeton d'accès     | Keycloak, realm `ticketrush`                             | RS256, clés publiques lues par JWKS         | 5 min  | La passerelle, puis chaque service                             |
+| Jeton d'admission | File d'attente ([ADR 0010](../adr/0010-file-attente.md)) | ES256, clé privée détenue par la file seule | 10 min | La passerelle (en-tête `Jeton-Admission`), puis la réservation |
+
+- L'application web se connecte par le flux code d'autorisation avec PKCE (client `ticketrush-web`) : elle ne voit jamais le mot de passe.
+- Le compte d'un acheteur ou d'un organisateur est le `sub` du jeton d'accès, un UUID pseudonyme. C'est lui qui circule dans les événements (par exemple `compteId`), jamais le nom ni l'e-mail.
+- Le jeton d'admission porte le même `sub` que le jeton d'accès : un jeton émis pour un autre compte est refusé.
+
+### Règles pour chaque service
+
+- Le service est un serveur de ressources OAuth2 (Spring Security) : il vérifie la signature, l'expiration, l'émetteur et l'audience `ticketrush-api` du jeton transmis par la passerelle.
+- Les rôles du realm (`realm_access.roles`) deviennent des autorités `ROLE_acheteur` et `ROLE_organisateur`, et chaque opération exige son rôle.
+- Les sondes `/actuator/health/**` sont les seules routes ouvertes sans jeton dans un service, avec la lecture du catalogue.
+- Une ressource qui appartient à un autre compte répond 404, comme une ressource inconnue : le service ne dit pas qu'elle existe. C'est le cas du tableau de bord d'un spectacle, réservé à son organisateur ([ADR 0007](../adr/0007-traitement-flux-analytique.md)).
+- Un jeton, un mot de passe ou une clé n'apparaît jamais dans un journal, une trace ou un attribut (voir [Journaux](#journaux)).
+
+| Route                                      | Accès                                                                  |
+|--------------------------------------------|------------------------------------------------------------------------|
+| `GET /api/catalogue/**`                    | Public                                                                 |
+| `POST /api/catalogue/spectacles`           | Rôle `organisateur`                                                    |
+| `/api/file-attente/**`                     | Rôle `acheteur`                                                        |
+| `/api/reservations/**`, sauf `GET`         | Jeton d'accès et jeton d'admission valides, vérifiés par la passerelle |
+| `GET /api/analytique/spectacles/{id}/flux` | Rôle `organisateur`, et organisateur de ce spectacle (404 sinon)       |
+
+Le module Réservation et paiement n'est pas encore écrit : il devra vérifier à nouveau les deux jetons, la vente du jeton d'admission et le rôle `acheteur` (ADR 0006, §3).
+
+### Refus
+
+- La passerelle répond 401 sans jeton d'accès valide, et 403 quand le jeton d'admission manque ou est invalide. Dans les deux cas, la requête n'atteint pas le service (Q5, Q13).
+- Chaque refus est journalisé en `WARN` (motif et chemin) et compté dans la métrique `ticketrush.securite.refus`, avec le motif comme seul attribut : `absent`, `expire`, `signature`, `audience`, `autre` pour le jeton d'accès, et `admission_absente`, `admission_illisible`, `admission_signature`, `admission_emetteur`, `admission_expiree`, `admission_autre_compte` pour le jeton d'admission.
+- Le tableau de bord « TicketRush — vente en direct » montre les refus par motif : une hausse soudaine signale une attaque (Q13).
+
+### Écarts assumés en local
+
+Ces raccourcis ne valent que pour le poste local, la CI et le test de charge. Ils sont inscrits au [registre de la dette](11-risques-dette.md) :
+
+| Écart                                                                                    | Dette |
+|------------------------------------------------------------------------------------------|-------|
+| Mots de passe en clair dans `docker-compose.yml`                                         | D1    |
+| Client `ticketrush-tests` avec connexion par mot de passe, comptes de test dans le realm | D12   |
+| HTTP sans TLS entre conteneurs, Redpanda sans authentification                           | D13   |
+| Clé de test du jeton d'admission versionnée dans le dépôt                                | D16   |
+
+La clé qui signe les jetons du test de charge est générée sur le poste et n'est jamais versionnée. Keycloak ne la reçoit qu'avec `docker-compose.charge.yml` ([load-tests](../../load-tests/README.md)) : avec le Compose normal, un jeton signé par elle est refusé.
+
+La création de nombreux comptes par un même robot n'est pas couverte par ces règles : c'est le risque R14 du [registre](11-risques-dette.md) (remarque de Q13, [section 10](10-qualite.md)).
+
 ## Idempotence et gestion des erreurs
 
 ### Consommation des événements
