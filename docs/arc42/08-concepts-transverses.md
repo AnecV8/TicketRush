@@ -48,8 +48,57 @@ Les tableaux de bord Grafana sont versionnés dans le dépôt et chargés au dé
 
 - Ils sont rangés en JSON dans [`observabilite/grafana/tableaux-de-bord/`](../../observabilite/grafana/tableaux-de-bord/), et Grafana les montre dans le dossier « TicketRush ».
 - On les modifie dans le fichier JSON, jamais dans Grafana, qui n'enregistre pas les changements faits à l'écran. Grafana relit le fichier en quelques secondes, sans redémarrage.
-- « TicketRush — vente en direct » sert à Q8 : trafic, erreurs 5xx et latence p95 par service, refus de sécurité par motif, événements publiés, mémoire et connexions PostgreSQL, et journaux d'erreur de tous les services. Une panne du catalogue y apparaît en moins de 30 s. Sa rangée « Analytique » suit Q6 et Q9 : délai p95 entre une vente et son affichage, événements écartés par motif et ventes comptées par seconde.
+- « TicketRush — vente en direct » sert à Q8 : trafic, erreurs 5xx et latence p95 par service, refus de sécurité par motif, événements publiés, mémoire et connexions PostgreSQL, et journaux d'erreur de tous les services. Une panne du catalogue y est signalée en 25 s par l'alerte « Service muet », affichée sur le panneau « Requêtes par seconde, par service » (voir [Alertes](#alertes)). Sa rangée « Analytique » suit Q6 et Q9 : délai p95 entre une vente et son affichage, événements écartés par motif et ventes comptées par seconde.
 - Un nouveau service y apparaît sans changer le tableau : les panneaux sont rangés par `service.name`. Les métriques propres à un module (`ticketrush.*`) y sont ajoutées par son responsable.
+
+### SLO et budgets d'erreur
+
+Les SLO traduisent les scénarios de la [section 10](10-qualite.md) en objectifs que Grafana suit en continu, avec les métriques que les services envoient déjà. Ils se mesurent à la passerelle, où passe chaque requête de l'API, et dans l'analytique pour Q6.
+
+La fenêtre est d'une heure, la durée d'une mise en vente : l'observabilité locale perd tout quand son conteneur est recréé (dette D3). En production, on prendrait 28 jours glissants, avec les mêmes requêtes.
+
+| SLO                            | Scénario                | Indicateur                                                    | Objectif sur 1 h | Budget d'erreur sur 1 h |
+|--------------------------------|-------------------------|---------------------------------------------------------------|------------------|-------------------------|
+| Disponibilité de la passerelle | Q2, Q4, Q14             | Part des requêtes `/api/**` sans erreur 5xx                   | 99 %             | 1 % des requêtes        |
+| Latence de la passerelle       | Q2                      | Part des requêtes `/api/**` servies en moins de 1 s           | 95 %             | 5 % des requêtes        |
+| Fraîcheur de l'analytique      | Q6 (ADR 0007, §5)       | Part des ventes comptées moins de 4 s après leur confirmation | 95 %             | 5 % des ventes          |
+
+```promql
+# Disponibilité : part des requêtes sans 5xx (objectif 0,99)
+1 - (sum(increase(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*", http_response_status_code=~"5.."}[1h])) or vector(0))
+  / sum(increase(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*"}[1h]))
+
+# Latence : part des requêtes servies en moins de 1 s (objectif 0,95)
+sum(increase(http_server_request_duration_seconds_bucket{job="passerelle", http_route=~"/api/.*", le="1"}[1h]))
+  / sum(increase(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*"}[1h]))
+
+# Fraîcheur : part des ventes comptées en moins de 4 s (objectif 0,95)
+sum(increase(ticketrush_analytique_vente_delai_seconds_bucket{job="analytique", le="4"}[1h]))
+  / sum(increase(ticketrush_analytique_vente_delai_seconds_count{job="analytique"}[1h]))
+```
+
+- Le budget restant est `1 - (1 - indicateur) / (1 - objectif)` : à 0, l'heure a connu autant d'échecs que l'objectif en permet.
+- Le taux de consommation est la part d'échecs divisée par le budget : à 1, le budget est épuisé juste à la fin de l'heure ; à 10, en 6 minutes.
+- Les seuils propres à la file d'attente (Q4 : 2 s) et au catalogue (Q14 : 300 ms) ne tombent pas sur un seau de l'histogramme HTTP (…, 0,25, 0,5, 1, 2,5 s) : on lit leur p95 sur le panneau « Latence p95, par service », et ils restent vérifiés par les seuils k6 du test de charge.
+- Quand le budget d'une mise en vente est épuisé : on ne fusionne plus que des corrections jusqu'à ce qu'il se reconstitue, l'incident fait l'objet d'un post-mortem et sa cause passe en tête du travail suivant.
+
+### Alertes
+
+Les règles sont versionnées dans [`observabilite/grafana/alertes.yaml`](../../observabilite/grafana/alertes.yaml) et chargées au démarrage dans le dossier « TicketRush » de Grafana (Alerting, Alert rules), comme les tableaux de bord. Grafana les évalue toutes les 10 s.
+
+| Alerte                                              | Se déclenche quand                                                           | SLO            | Panneau qui l'affiche                       |
+|-----------------------------------------------------|------------------------------------------------------------------------------|----------------|---------------------------------------------|
+| Service muet depuis plus de 30 s                    | Un service n'a envoyé aucune métrique depuis 30 s (trois envois manqués)     | Disponibilité  | Requêtes par seconde, par service           |
+| Erreurs serveur au-dessus du SLO, par service       | Plus de 1 % de 5xx sur 1 min pour une route de la passerelle, pendant 20 s   | Disponibilité  | Erreurs serveur (5xx), par service          |
+| Budget d'erreur de la passerelle consommé trop vite | Taux de consommation supérieur à 10, sur 5 min et sur 1 min                  | Disponibilité  | Erreurs serveur (passerelle)                |
+| Latence p95 de la passerelle au-dessus de 1 s       | p95 sur 5 min au-dessus de 1 s pour une route, pendant 1 min                 | Latence        | Latence p95, par service                    |
+| Délai p95 de l'analytique au-dessus de 4 s          | p95 sur 1 min au-dessus de 4 s, pendant 30 s                                 | Fraîcheur      | Délai entre une vente et son affichage, p95 |
+
+- Chaque alerte nomme le service en cause dans son label `service` : la route de la passerelle (`/api/catalogue/**` donne `catalogue`), ou le `service.name` du service muet. Elle apparaît aussi en annotation sur son panneau du tableau de bord « TicketRush — vente en direct ».
+- « Service muet » existe pour Q8 : quand un service s'arrête, la passerelle attend environ 50 s avant de répondre 502, et l'alerte sur les 5xx n'arrive qu'au bout de 55 à 77 s. Le silence du service, lui, se voit en 25 s ([mesure de Q8](10-qualite.md#q8--diagnostic-dune-panne)).
+- Un service arrêté volontairement reste signalé muet pendant 30 min, la durée sur laquelle la requête cherche son dernier envoi.
+- Aucun point de contact n'est configuré : les alertes se lisent dans Grafana. Envoyer un e-mail ou un message demanderait un compte et le réseau pendant la soutenance ([ADR 0002](../adr/0002-stack-observabilite.md)).
+- Comme pour les tableaux de bord, on modifie le fichier, jamais Grafana, qui refuse de modifier une règle chargée ainsi. Grafana ne relit ce fichier qu'au redémarrage : `docker compose restart observabilite`, qui garde les données.
 
 ## Événements
 
