@@ -52,7 +52,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 | Q11 | Déployabilité | Un membre lance le projet sur un poste neuf                                                                                     | Tous les services prêts en moins de 5 min avec une seule commande, hors téléchargement des images                                | (M,B)    | Job « Infrastructure » de la CI                                   |
 | Q12 | Équité        | Deux acheteurs entrent dans la file d'attente à 100 ms d'écart pendant le pic                                                   | Admis dans l'ordre d'arrivée : 0 inversion sur tout le test ; 0 réservation sans jeton d'admission valide                        | (H,M)    | Test de charge k6 : ordre d'admission comparé à l'ordre d'arrivée |
 | Q13 | Sécurité      | Un robot ouvre 1 000 sessions avec le même compte, ou rejoue un jeton d'admission expiré, falsifié ou émis pour un autre compte | Une seule position par compte et par vente ; 100 % des jetons invalides refusés                                                  | (H,M)    | Tests automatisés en CI et script k6 « robot »                    |
-| Q14 | Performance   | Pendant le pic, 50 000 acheteurs consultent la fiche de l'événement et le plan de salle                                         | p95 < 300 ms, moins de 1 % d'erreurs ; une modification de l'organisateur visible en moins de 5 s                                | (M,M)    | Seuils k6                                                         |
+| Q14 | Performance   | Pendant le pic, 50 000 acheteurs consultent la fiche de l'événement et le plan de salle                                         | p95 < 300 ms, moins de 1 % d'erreurs ; une modification de l'organisateur visible en moins de 5 s                                | (M,M)    | Seuils k6 ; job CI « Performance » (fitness)                      |
 
 ## Détail des scénarios moteurs
 
@@ -152,3 +152,17 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Mesure** : 1 000 sessions ramenées à 1 position ; 100 % des jetons invalides refusés
 - **Résultat mesuré** (12/12/2026, script k6 « robot ») : ✅ 1 001 sessions du même compte ramenées à **1 position** (1 000 entrées en double) ; **1 200 sur 1 200** jetons d'admission invalides refusés (absent, illisible, falsifié, autre émetteur, expiré, autre compte), chacun journalisé avec son motif et compté dans la métrique `ticketrush.securite.refus`. Méthode : [load-tests](../../load-tests/README.md).
 - **Remarque** : la création de nombreux comptes par un même robot n'est pas couverte par ce scénario (risque R14) ; elle est traitée dans le [modèle de menaces STRIDE](../securite/stride-acces.md) (limitation de débit par adresse, preuve de travail ou CAPTCHA).
+
+## Fonctions de fitness
+
+Trois fonctions de fitness vérifient en CI, à chaque pull request, que l'architecture garde ses propriétés :
+
+| Fonction de fitness    | Propriété protégée                                   | Scénario | Job CI                       | Échoue quand                                                                                                  |
+|------------------------|------------------------------------------------------|----------|------------------------------|---------------------------------------------------------------------------------------------------------------|
+| Dépendances (ArchUnit) | Contextes indépendants, domaine sans infrastructure  | Q10      | Service Java                 | Un service dépend du code d'un autre contexte, ou son domaine dépend de l'infrastructure                      |
+| Contrats d'événements  | Consommateurs non cassés par un producteur           | Q10      | Contrats d'événements        | Un exemple ne respecte pas son schéma, ou un schéma n'est plus compatible avec celui de la branche cible      |
+| Performance            | Lecture du catalogue rapide malgré le pic (ADR 0011) | Q14      | Performance (Q14, catalogue) | À 50 lectures par seconde à travers la passerelle : p95 ≥ 300 ms, 1 % d'erreurs ou plus, lectures abandonnées |
+
+La fonction de performance mesure Q14 parce que c'est le seul scénario de performance qui tient sur un runner : la lecture du catalogue est publique, sans jeton ni file d'attente, et ne demande que la passerelle, le catalogue et leurs dépendances. Q4 demande 50 000 jetons et le realm de test de charge, Q2 la réservation, qui n'existe pas encore.
+
+Elle détecte une **régression**, elle ne prouve pas que Q14 tient au pic. Chaque pull request est comparée au même seuil, avec la même charge légère ; 50 lectures par seconde sont loin de 50 000 visiteurs, et le runner partage ses processeurs entre k6 et toute la pile (risque R1). Le seuil reprend la mesure de Q14, 300 ms, alors qu'un essai local limité à 2 processeurs donne un p95 de 13 à 24 ms : cette marge absorbe le bruit d'un runner partagé (dette D17), et le job échoue quand la lecture devient environ dix fois plus lente. Un essai avec Redis arrêté l'a fait échouer (p95 de 447 ms, 22 lectures abandonnées) ; un essai avec les threads virtuels réactivés sur la passerelle ([ADR 0008](../adr/0008-technologie-passerelle.md)) est passé : ce ralentissement n'apparaît qu'à forte concurrence. Méthode et résultats : [`load-tests/`](../../load-tests/README.md).
