@@ -79,3 +79,35 @@ docker exec ticketrush-redpanda-1 rpk topic consume file-attente.evenements -o :
 [`verifier-q13.mjs`](verifier-q13.mjs) vérifie sur les événements de la file que chaque compte n'a qu'une entrée et au plus une admission par vente.
 
 **Résultat (12/12/2026)** : 1 001 sessions ramenées à 1 position (1 000 entrées en double), et 1 200 jetons d'admission invalides refusés sur 1 200, chacun journalisé par la passerelle avec son motif. ✅
+
+## Q14 en CI : fonction de fitness de performance
+
+[`q14-catalogue-ci.js`](q14-catalogue-ci.js) est lancé par le job CI « Performance (Q14, catalogue) » à chaque pull request. Il programme un spectacle (compte `organisateur1`), puis lit sa fiche à travers la passerelle, sans jeton : la lecture du catalogue est publique. Une lecture sur cinq affiche aussi la liste des spectacles à venir.
+
+- **Charge légère** : 20 lectures par seconde pendant 20 s pour chauffer les JVM, sans mesure, puis 50 par seconde pendant 1 min. Sur le runner, k6 partage les processeurs avec la passerelle, le catalogue, PostgreSQL, Redis, Redpanda, Keycloak et l'observabilité : on ne cherche pas le pic.
+- **Seuils**, sur la minute mesurée : p95 < 300 ms (la mesure de Q14), moins de 1 % d'erreurs, plus de 99 % de réponses correctes, aucune lecture abandonnée par k6. Un seuil franchi donne le code de sortie 99, qui fait échouer le job.
+- **Ce que le job prouve** : qu'une modification n'a pas rendu la lecture du catalogue beaucoup plus lente ou fragile (régression). Il ne prouve pas que Q14 tient au pic, qui reste le rôle d'un test de charge sur un poste ([section 10](../docs/arc42/10-qualite.md#fonctions-de-fitness)).
+
+Lancer le même test sur le poste :
+
+```powershell
+docker compose up -d --wait passerelle catalogue
+docker run --rm --network ticketrush_default -v "${PWD}/load-tests:/scripts:ro" -w /scripts `
+  -e PASSERELLE=http://passerelle:8080 -e KEYCLOAK=http://keycloak:8080 `
+  grafana/k6:2.4.0 run q14-catalogue-ci.js
+```
+
+`-e SEUIL_P95=5` rend le seuil volontairement trop strict, pour vérifier que le test échoue.
+
+### Résultats (13/12/2026, essai local limité à 2 processeurs)
+
+Toute la pile et k6 limités aux mêmes 2 processeurs (`cpuset`), pour s'approcher d'un runner.
+
+| Essai                                                                                     | p95 mesuré | Résultat                                                      |
+|-------------------------------------------------------------------------------------------|------------|---------------------------------------------------------------|
+| Services démarrés à froid                                                                 | 23,7 ms    | ✅ Passe                                                       |
+| Seuil volontairement trop strict (`SEUIL_P95=5`)                                          | 12,9 ms    | ❌ Échoue (code 99)                                            |
+| Redis arrêté : le catalogue attend Redis (200 ms au plus), puis lit PostgreSQL            | 447 ms     | ❌ Échoue : p95, et 22 lectures abandonnées par k6             |
+| Passerelle avec threads virtuels ([ADR 0008](../docs/adr/0008-technologie-passerelle.md)) | 13,5 ms    | ✅ Passe : ce ralentissement n'apparaît qu'à forte concurrence |
+
+Pendant l'échauffement, la lecture la plus lente a pris 3,7 s : sans échauffement, un démarrage à froid suffirait à faire échouer le job.
