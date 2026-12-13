@@ -80,7 +80,7 @@ groups:
           gravite: critique
         annotations:
           summary: "{{ $labels.service }} : {{ humanizePercentage $values.A.Value }} des requêtes en 5xx (SLO : moins de 1 %)"
-          description: Dans Tempo, les traces en erreur de la passerelle montrent l'appel qui échoue vers ce service. Sur le tableau de bord, ces 5xx sont rangées sous passerelle.
+          description: Dans Tempo, les traces en erreur de la passerelle montrent l'appel qui échoue vers ce service. Sur le tableau de bord, elles apparaissent sous « {{ $labels.service }}, via la passerelle ».
 
       - uid: ticketrush-budget-rapide
         title: Budget d'erreur de la passerelle consommé trop vite

@@ -330,7 +330,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Erreurs serveur (5xx), par service",
-      "description": "Le service qui produit les erreurs est celui à regarder en premier.",
+      "description": "Erreurs vues par les clients, rangées par service appelé d'après la route de la passerelle (« via la passerelle »), et erreurs renvoyées par chaque service lui-même. Un service arrêté ne renvoie plus rien : ses erreurs n'apparaissent que via la passerelle (post-mortem de Q8).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -349,7 +349,17 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (job) (rate(http_server_request_duration_seconds_count{http_route!~\"/actuator.*\", http_response_status_code=~\"5..\"}[1m]))",
+          "expr": "sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{job=\"passerelle\", http_route=~\"/api/.*\", http_response_status_code=~\"5..\"}[1m]), \"service\", \"$1\", \"http_route\", \"/api/([^/]+)/.*\"))",
+          "legendFormat": "{{service}}, via la passerelle",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum by (job) (rate(http_server_request_duration_seconds_count{job!=\"passerelle\", http_route!~\"/actuator.*\", http_response_status_code=~\"5..\"}[1m]))",
           "legendFormat": "{{job}}",
           "range": true
         }
