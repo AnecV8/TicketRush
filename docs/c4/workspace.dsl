@@ -6,7 +6,20 @@ workspace "TicketRush" {
       frontend = container "Application web" "Parcours acheteur et tableau de bord de l'organisateur" "React, Vite" "Navigateur"
       passerelle = container "Passerelle d'API" "Seul point d'entrée HTTP : vérifie le jeton d'accès et le jeton d'admission, puis route vers les services (ADR 0006)" "Java, Spring Boot"
       catalogue = container "Catalogue" "Spectacles, salles et places, lectures mises en cache (ADR 0011)" "Java, Spring Boot"
-      fileAttente = container "File d'attente" "Donne une position à chaque acheteur, l'admet au débit fixé et signe son jeton d'admission" "Java, Spring Boot"
+      fileAttente = container "File d'attente" "Donne une position à chaque acheteur, l'admet au débit fixé et signe son jeton d'admission" "Java, Spring Boot" {
+        # Architecture hexagonale (ADR 0005) : domaine et cas d'utilisation au centre, adaptateurs autour (ADR 0010).
+        apiFile = component "API de la file" "Entrer dans la file, consulter sa position" "Spring MVC (FileAttenteControleur)"
+        securiteFile = component "Sécurité" "Revérifie le jeton d'accès, exige le rôle acheteur (ADR 0006)" "Spring Security"
+        entrer = component "Entrer dans la file" "Une position par compte (Q13), tirage au sort en salle d'attente (H1)" "Cas d'utilisation"
+        admettre = component "Admettre les suivants" "Admet les N premiers de chaque vente ouverte (H2), un tour à la fois" "Cas d'utilisation"
+        ouvrir = component "Ouvrir la file" "Enregistre une vente programmée et son heure d'ouverture" "Cas d'utilisation"
+        vente = component "Vente" "Étapes de la vente, rang, attente estimée" "Domaine, Java pur"
+        tacheAdmission = component "Tâche d'admission" "Lance un tour d'admission chaque seconde" "Spring @Scheduled"
+        filesRedis = component "Files Redis" "Files triées par vente, jetons d'admission, verrou du tour" "Spring Data Redis"
+        signature = component "Signature du jeton" "Signe le jeton d'admission avec la clé privée de la file" "Nimbus JOSE, ES256"
+        ecouteCatalogue = component "Écoute du catalogue" "Lit VenteProgrammee, écarte les messages illisibles" "Spring Kafka"
+        publication = component "Publication des événements" "Publie entrées, doublons et admissions, sur un fil séparé" "Spring Kafka"
+      }
       reservation = container "Réservation et paiement" "Réserve les places, conduit la saga de paiement" "Java, Spring Boot"
       analytique = container "Analytique temps réel" "Agrège les ventes et la file d'attente, pousse le tableau de bord en SSE (ADR 0007)" "Java, Spring Boot"
       postgres = container "PostgreSQL" "Un schéma par service" "PostgreSQL 16" "Base"
@@ -53,6 +66,22 @@ workspace "TicketRush" {
     fileAttente -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
     reservation -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
     analytique -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
+
+    passerelle -> apiFile "Route /api/file-attente/**" "HTTP"
+    securiteFile -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
+    apiFile -> entrer "Appelle"
+    entrer -> vente "Calcule l'étape et le rang"
+    entrer -> filesRedis "Ajoute le compte, lit sa position"
+    entrer -> publication "Annonce l'entrée ou le doublon"
+    tacheAdmission -> admettre "Lance un tour"
+    admettre -> filesRedis "Prend le verrou, retire les premiers, garde leur jeton"
+    admettre -> signature "Fait signer le jeton d'admission"
+    admettre -> publication "Annonce l'admission"
+    ecouteCatalogue -> ouvrir "Transmet la vente"
+    ouvrir -> filesRedis "Enregistre la vente"
+    filesRedis -> redis "Lit et écrit" "RESP"
+    ecouteCatalogue -> redpanda "Consomme catalogue.evenements" "Kafka" "Evenement"
+    publication -> redpanda "Publie file-attente.evenements" "Kafka" "Evenement"
   }
   views {
     systemContext ticketrush "Contexte" {
@@ -60,6 +89,10 @@ workspace "TicketRush" {
       autolayout lr
     }
     container ticketrush "Conteneurs" {
+      include *
+      autolayout lr
+    }
+    component fileAttente "Composants-file-attente" {
       include *
       autolayout lr
     }
