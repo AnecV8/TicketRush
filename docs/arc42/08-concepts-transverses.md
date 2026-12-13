@@ -152,7 +152,7 @@ Ces raccourcis ne valent que pour le poste local, la CI et le test de charge. Il
 
 La clé qui signe les jetons du test de charge est générée sur le poste et n'est jamais versionnée. Keycloak ne la reçoit qu'avec `docker-compose.charge.yml` ([load-tests](../../load-tests/README.md)) : avec le Compose normal, un jeton signé par elle est refusé.
 
-La création de nombreux comptes par un même robot n'est pas couverte par ces règles (remarque de Q13, [section 10](10-qualite.md)).
+La création de nombreux comptes par un même robot n'est pas couverte par ces règles : c'est le risque R14 du [registre](11-risques-dette.md) (remarque de Q13, [section 10](10-qualite.md)).
 
 ## Idempotence et gestion des erreurs
 
