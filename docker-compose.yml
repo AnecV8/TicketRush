@@ -72,6 +72,7 @@ services:
     volumes:
       - ./observabilite/grafana/tableaux-de-bord.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ticketrush.yaml:ro
       - ./observabilite/grafana/tableaux-de-bord:/otel-lgtm/ticketrush-tableaux-de-bord:ro
+      - ./observabilite/grafana/alertes.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ticketrush.yaml:ro
 
   passerelle:
     build: ./src/passerelle

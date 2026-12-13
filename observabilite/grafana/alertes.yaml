@@ -1,0 +1,186 @@
+# Alertes de TicketRush, chargées par Grafana au démarrage (section 8, « SLO et budgets d'erreur »).
+# Une alerte par SLO, la consommation rapide du budget d'erreur de la passerelle et un service muet (Q8).
+# Le service en cause est tiré de la route de la passerelle : /api/catalogue/** donne service="catalogue".
+# Fichier relu seulement au démarrage du conteneur d'observabilité : docker compose restart observabilite.
+# Les $ s'écrivent tels quels : contrairement aux sources de données, Grafana ne remplace rien dans ce fichier.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: SLO
+    folder: TicketRush
+    interval: 10s
+    rules:
+      # Un service arrêté n'envoie plus rien : la passerelle, elle, n'en compte les 502 qu'au bout du délai de connexion.
+      # Chaque service envoie ses métriques toutes les 10 s : 30 s sans rien, c'est trois envois manqués.
+      - uid: ticketrush-service-muet
+        title: Service muet depuis plus de 30 s
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                label_replace(
+                  time() - max by (job) (max_over_time(timestamp(target_info{deployment_environment_name!=""})[30m:10s])),
+                  "service", "$1", "job", "(.*)")
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: ticketrush-vente
+        panelId: 6
+        labels:
+          slo: disponibilite
+          gravite: critique
+        annotations:
+          summary: "{{ $labels.service }} n'envoie plus de métriques depuis {{ humanizeDuration $values.A.Value }} : arrêté ou bloqué"
+          description: Vérifier avec docker compose ps, puis les journaux du service.
+
+      - uid: ticketrush-erreurs-5xx
+        title: Erreurs serveur au-dessus du SLO, par service
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                label_replace(
+                  (sum by (http_route) (rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*", http_response_status_code=~"5.."}[1m]))
+                  / sum by (http_route) (rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*"}[1m]))),
+                  "service", "$1", "http_route", "/api/([^/]+)/.*")
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.01] }
+        noDataState: OK
+        execErrState: Error
+        for: 20s
+        dashboardUid: ticketrush-vente
+        panelId: 7
+        labels:
+          slo: disponibilite
+          gravite: critique
+        annotations:
+          summary: "{{ $labels.service }} : {{ humanizePercentage $values.A.Value }} des requêtes en 5xx (SLO : moins de 1 %)"
+          description: Dans Tempo, les traces en erreur de la passerelle montrent l'appel qui échoue vers ce service. Sur le tableau de bord, ces 5xx sont rangées sous passerelle.
+
+      - uid: ticketrush-budget-rapide
+        title: Budget d'erreur de la passerelle consommé trop vite
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (sum(rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*", http_response_status_code=~"5.."}[5m])) or vector(0))
+                / sum(rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*"}[5m])) / 0.01
+          - refId: B
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: B
+              instant: true
+              expr: >-
+                (sum(rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*", http_response_status_code=~"5.."}[1m])) or vector(0))
+                / sum(rate(http_server_request_duration_seconds_count{job="passerelle", http_route=~"/api/.*"}[1m])) / 0.01
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: $A > 10 && $B > 10
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: ticketrush-vente
+        panelId: 2
+        labels:
+          slo: disponibilite
+          gravite: critique
+        annotations:
+          summary: "Taux de consommation du budget : {{ humanize $values.A.Value }} sur 5 min, {{ humanize $values.B.Value }} sur 1 min (seuil : 10, budget de l'heure épuisé en 6 min)"
+
+      - uid: ticketrush-latence-p95
+        title: Latence p95 de la passerelle au-dessus de 1 s, par service
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                label_replace(
+                  histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{job="passerelle", http_route=~"/api/.*"}[5m]))),
+                  "service", "$1", "http_route", "/api/([^/]+)/.*")
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        dashboardUid: ticketrush-vente
+        panelId: 8
+        labels:
+          slo: latence
+          gravite: avertissement
+        annotations:
+          summary: "{{ $labels.service }} : p95 de {{ humanizeDuration $values.A.Value }} à la passerelle (SLO : moins de 1 s)"
+
+      - uid: ticketrush-analytique-delai
+        title: Délai p95 de l'analytique au-dessus de 4 s
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (le) (rate(ticketrush_analytique_vente_delai_seconds_bucket{job="analytique"}[1m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [4] }
+        noDataState: OK
+        execErrState: Error
+        for: 30s
+        dashboardUid: ticketrush-vente
+        panelId: 19
+        labels:
+          slo: fraicheur
+          gravite: critique
+        annotations:
+          summary: "p95 du délai entre une vente et son affichage : {{ humanizeDuration $values.A.Value }} (SLO : moins de 4 s)"
