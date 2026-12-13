@@ -57,4 +57,4 @@ L'[ADR 0004](0004-decoupage-services.md) fait de la passerelle le seul point d'e
 - **−** Deux vérifications du même jeton : un peu de code en double entre la passerelle et la réservation, accepté plutôt qu'une bibliothèque commune qui couplerait les services.
 - **−** Écarts assumés avec le zéro confiance en local, à inscrire au registre de la dette avec le code : échanges internes en HTTP sans TLS mutuel, Redpanda sans authentification des services, paire de clés de test du jeton d'admission versionnée dans le dépôt.
 - **Point de sensibilité** : la durée de vie du jeton d'admission. Trop courte, des acheteurs admis perdent leur tour pendant le paiement ; trop longue, un jeton volé ou partagé sert plus longtemps (Q13).
-- La protection contre la création de nombreux comptes par un robot (limitation de débit, preuve de travail) et le modèle de menaces STRIDE sont traités séparément.
+- La protection contre la création de nombreux comptes par un robot (limitation de débit, preuve de travail) et le [modèle de menaces STRIDE](../securite/stride-acces.md) sont traités séparément.

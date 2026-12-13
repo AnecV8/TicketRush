@@ -13,6 +13,7 @@ docker compose up -d
 - `docs/c4/` : diagrammes C4 en Structurizr DSL
 - `docs/arc42/` : dossier d'architecture
 - `docs/domaine/` : Event Storming, sous-domaines et carte de contexte
+- `docs/securite/` : modèle de menaces STRIDE
 - `src/` : code
 - `contrats/` : schémas des événements échangés par Redpanda
 - `load-tests/` : scripts k6
