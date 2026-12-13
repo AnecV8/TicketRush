@@ -747,7 +747,7 @@
       "id": 17,
       "type": "logs",
       "title": "Erreurs et avertissements de tous les services",
-      "description": "Chaque ligne porte son trace_id : un clic ouvre la trace dans Tempo.",
+      "description": "Chaque ligne porte son trace_id : un clic ouvre la trace dans Tempo. Sans les avertissements UNKNOWN_TOPIC_OR_PARTITION du client Kafka, répétés chaque seconde tant qu'un topic n'existe pas encore (reservation.evenements avant la réservation) : ils masquaient les autres (post-mortem de Q8).",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -765,7 +765,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service_name=~\".+\"} | detected_level=~\"error|warn\""
+          "expr": "{service_name=~\".+\"} | detected_level=~\"error|warn\" != \"UNKNOWN_TOPIC_OR_PARTITION\""
         }
       ],
       "options": {
