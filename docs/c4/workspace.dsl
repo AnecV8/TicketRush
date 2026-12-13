@@ -67,7 +67,8 @@ workspace "TicketRush" {
     reservation -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
     analytique -> observabilite "Envoie sa télémétrie" "OTLP" "Telemetrie"
 
-    passerelle -> apiFile "Route /api/file-attente/**" "HTTP"
+    passerelle -> securiteFile "Route /api/file-attente/** avec le jeton d'accès" "HTTP"
+    securiteFile -> apiFile "Laisse passer les acheteurs au jeton valide"
     securiteFile -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     apiFile -> entrer "Appelle"
     entrer -> vente "Calcule l'étape et le rang"
