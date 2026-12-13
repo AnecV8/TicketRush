@@ -48,7 +48,7 @@ Les tableaux de bord Grafana sont versionnés dans le dépôt et chargés au dé
 
 - Ils sont rangés en JSON dans [`observabilite/grafana/tableaux-de-bord/`](../../observabilite/grafana/tableaux-de-bord/), et Grafana les montre dans le dossier « TicketRush ».
 - On les modifie dans le fichier JSON, jamais dans Grafana, qui n'enregistre pas les changements faits à l'écran. Grafana relit le fichier en quelques secondes, sans redémarrage.
-- « TicketRush — vente en direct » sert à Q8 : trafic, erreurs 5xx et latence p95 par service, refus de sécurité par motif, événements publiés, mémoire et connexions PostgreSQL, et journaux d'erreur de tous les services. Une panne du catalogue y apparaît en moins de 30 s.
+- « TicketRush — vente en direct » sert à Q8 : trafic, erreurs 5xx et latence p95 par service, refus de sécurité par motif, événements publiés, mémoire et connexions PostgreSQL, et journaux d'erreur de tous les services. Une panne du catalogue y apparaît en moins de 30 s. Sa rangée « Analytique » suit Q6 et Q9 : délai p95 entre une vente et son affichage, événements écartés par motif et ventes comptées par seconde.
 - Un nouveau service y apparaît sans changer le tableau : les panneaux sont rangés par `service.name`. Les métriques propres à un module (`ticketrush.*`) y sont ajoutées par son responsable.
 
 ## Événements

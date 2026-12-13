@@ -87,6 +87,16 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : pic de la mise en vente
 - **Réponse** : la vente est comptée et affichée sur le tableau de bord de l'organisateur
 - **Mesure** : délai entre la confirmation et l'affichage < 5 s (p95)
+- **Résultat mesuré** (13/12/2026, un seul poste, services limités à 512 Mo) : ✅ **p95 de 0,85 s** (p99 de 0,97 s) sur une rafale de 12 000 ventes en une minute, environ 200 par seconde : toutes comptées en moins de 1 s, et le panneau de Grafana n'a pas dépassé 0,96 s. La réservation n'existe pas encore : les `VenteConfirmee` ont été publiées à la main dans `reservation.evenements` avec `rpk topic produce`, au format du [contrat](../../contrats/reservation/VenteConfirmee.v1.schema.json), le champ `time` fixé juste avant l'envoi. La mesure couvre donc Redpanda et l'analytique (seuil de 4 s de l'[ADR 0007](../adr/0007-traitement-flux-analytique.md), §5), sans le relais de l'outbox ni l'envoi SSE. Au premier essai, les seaux par défaut de l'histogramme (0, 5, 10 s…) faisaient lire 4,75 s quel que soit le délai : ils sont maintenant resserrés autour de 4 s. Méthode : histogramme `ticketrush.analytique.vente.delai`, panneau « Délai entre une vente et son affichage, p95 » du tableau de bord « TicketRush — vente en direct ».
+
+### Q9 — Rattrapage de l'analytique
+- **Source** : panne de la base de données ou du service d'analytique
+- **Stimulus** : PostgreSQL, puis l'analytique, s'arrêtent pendant que les ventes continuent d'arriver
+- **Artefact** : service d'analytique et son groupe de consommateurs `analytique`
+- **Environnement** : vente en cours
+- **Réponse** : au redémarrage, l'analytique reprend au dernier offset validé, relit ce qui lui manque et écarte les événements déjà comptés ([ADR 0007](../adr/0007-traitement-flux-analytique.md), §1 et §3)
+- **Mesure** : retard du groupe revenu à 0 ; compteurs identiques aux ventes confirmées ; aucun doublon compté
+- **Résultat mesuré** (13/12/2026, un seul poste) : ✅ pendant 2 min 30 s, 10 000 nouvelles ventes et 2 000 doublons (ventes déjà comptées, republiées avec le même `id`), publiés à la main comme pour Q6. PostgreSQL arrêté 26 s : les lots sont réessayés toutes les 2 s et le p95 de Q6 monte à 43 s. Puis l'analytique tuée (`docker kill`) 31 s : au redémarrage, `rpk group describe analytique` montre un retard de 2 400 messages, revenu à **0** moins d'une minute après. Les agrégats sont **exacts** : 22 320 ventes uniques publiées depuis le début, soit 22 319 places en fosse et 22 268 assises, pour 1 004 355,00 € et 1 447 420,00 €, identiques à `ventes_par_categorie` ; 24 320 messages lus. Les 2 000 doublons sont écartés ; le compteur `deja_traite` en montre 1 950, car l'instance tuée n'a pas pu envoyer ses 50 derniers. La métrique de retard du client Kafka est restée à 0 pendant les deux pannes : le retard se lit avec `rpk`, le rattrapage dans le panneau « Ventes comptées par l'analytique, par seconde ».
 
 ### Q7 — Panne d'une instance
 - **Source** : comité, pendant la soutenance
