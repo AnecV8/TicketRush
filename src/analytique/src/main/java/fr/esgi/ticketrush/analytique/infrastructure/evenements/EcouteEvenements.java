@@ -30,6 +30,7 @@ class EcouteEvenements {
 
     private static final Logger JOURNAL = LoggerFactory.getLogger(EcouteEvenements.class);
     private static final AttributeKey<String> MOTIF = AttributeKey.stringKey("motif");
+    private static final List<Double> SEAUX_DELAI = List.of(0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.5, 10.0, 30.0, 60.0);
 
     private final LecteurEvenements lecteur;
     private final TraiterLot traiter;
@@ -45,6 +46,8 @@ class EcouteEvenements {
         this.delai = mesures.histogramBuilder("ticketrush.analytique.vente.delai")
                 .setDescription("Délai entre une vente confirmée (champ time) et sa prise en compte dans les agrégats (Q6)")
                 .setUnit("s")
+                // Seaux en secondes autour du seuil de Q6 (4 s) : ceux par défaut (0, 5, 10, 25…) feraient lire 4,75 s au p95.
+                .setExplicitBucketBoundariesAdvice(SEAUX_DELAI)
                 .build();
         this.ignores = mesures.counterBuilder("ticketrush.analytique.evenements.ignores")
                 .setDescription("Événements écartés, par motif : déjà traités, non utilisés, rejetés (Q9)")
