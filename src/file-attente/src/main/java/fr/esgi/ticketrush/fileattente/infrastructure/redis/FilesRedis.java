@@ -40,8 +40,10 @@ class FilesRedis implements Files {
 
     @Override
     public void enregistrerVente(Vente vente) {
-        redis.opsForValue().set(cleVente(vente.spectacleId()), Long.toString(vente.ouvertureVente().toEpochMilli()));
+        // L'ensemble d'abord, puis la clé : quand la clé existe, la vente est déjà dans l'ensemble. Entre les deux,
+        // le tour d'admission ignore une vente sans clé.
         redis.opsForSet().add(VENTES, vente.spectacleId().toString());
+        redis.opsForValue().set(cleVente(vente.spectacleId()), Long.toString(vente.ouvertureVente().toEpochMilli()));
     }
 
     @Override
