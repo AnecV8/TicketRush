@@ -99,7 +99,10 @@ flowchart LR
     E2 --> E5[AlerteDeclenchee]:::evt
     E3 --> E5
     E4 --> E5
-    H7{{Aucun canal de notification : l'alerte ne se voit que dans Grafana}}:::hot
+    A1 -.-> P5
+    P5[Dès que l'application web ne répond plus en 2xx depuis 20 s]:::pol --> E10[ApplicationWebInjoignable]:::evt
+    E10 --> E5
+    E5 --> P6[Dès qu'une alerte se déclenche ou se résout : courriel à l'équipe]:::pol
   end
 
   EXP([Équipe d'exploitation]):::act --> C1[Diagnostiquer]:::cmd --> V1[/Tableau de bord, trace en erreur dans Tempo, journaux/]:::vue
@@ -142,5 +145,5 @@ Numérotés à la suite de ceux de la partie accès (H1 à H4).
 |---|---|---|---|
 | H5 | Une vente peut-elle être annulée ou remboursée après `VenteConfirmee` ? Si oui, il faut un événement que l'analytique retranche, sinon le chiffre d'affaires est faux | Sihem, avec Mariam | Contrat dans `contrats/reservation/`, ADR de la saga |
 | H6 | `AcheteurAAbandonne` et `JetonAdmissionExpire` ne sont pas publiés : « acheteurs en attente » (entrées moins admissions) compte encore ceux qui sont partis | Basma, avec Mariam | Contrats dans `contrats/file-attente/`, ADR 0010 |
-| H7 | Les alertes n'ont aucun canal de notification : en local, elles ne se voient que dans Grafana. Faut-il un point de contact (courriel, webhook) pour la démonstration ? | Mariam | Section 8, alertes |
-| H8 | L'application web n'envoie aucune métrique : son arrêt ne déclenche pas « Service muet » | Mariam, avec Basma | Section 8, dette technique |
+| H7 | Les alertes n'ont aucun canal de notification : en local, elles ne se voient que dans Grafana. Faut-il un point de contact (courriel, webhook) pour la démonstration ? | Mariam | Section 8, alertes. **Traité (#67)** : chaque alerte part par courriel vers Mailpit, au déclenchement et à la résolution |
+| H8 | L'application web n'envoie aucune métrique : son arrêt ne déclenche pas « Service muet » | Mariam, avec Basma | Section 8, alertes. **Traité (#67)** : le collecteur interroge l'application web toutes les 10 s, alerte « Application web injoignable » |
