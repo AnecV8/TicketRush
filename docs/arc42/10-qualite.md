@@ -63,6 +63,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : ouverture de la vente, charge maximale
 - **Réponse** : chaque place est attribuée au plus une fois ; les demandes perdantes reçoivent un refus explicite
 - **Mesure** : 0 place attribuée deux fois, billets vendus ≤ 5 000
+- **Résultat mesuré** (14/12/2026, preuve SQL sur PostgreSQL 16) : ✅ 50 000 acheteurs concurrents sur 5 000 places, 120 connexions : 0 place vendue deux fois, 0 interblocage ([`load-tests/preuve-sql-survente.py`](../../load-tests/preuve-sql-survente.py), [ADR 0013](../adr/0013-coherence-stock.md)). Test k6 de bout en bout : [`load-tests/q1-zero-survente.js`](../../load-tests/q1-zero-survente.js), résultat à reporter ici.
 
 ### Q2 — Latence de réservation
 - **Source** : acheteurs admis par la file d'attente
