@@ -1,6 +1,6 @@
 # ADR 0005 — Services événementiels en nombre réduit, hexagonaux à l'intérieur
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 

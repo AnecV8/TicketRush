@@ -17,6 +17,7 @@ docker compose up -d
 - `docs/securite/` : modèle de menaces STRIDE
 - `docs/runbook.md` : que faire quand une alerte arrive
 - `docs/post-mortem/` : post-mortems des incidents
+- `docs/revue-atam.md` : revue ATAM allégée (scénarios, compromis, risques)
 - `src/` : code
 - `contrats/` : schémas des événements échangés par Redpanda
 - `load-tests/` : scripts k6

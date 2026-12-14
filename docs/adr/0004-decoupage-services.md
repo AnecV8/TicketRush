@@ -1,6 +1,6 @@
 # ADR 0004 — Un service par contexte délimité
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-11
 

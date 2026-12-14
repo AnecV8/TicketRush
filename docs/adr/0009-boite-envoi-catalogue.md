@@ -1,6 +1,6 @@
 # ADR 0009 — Publier VenteProgrammee par une boîte d'envoi (outbox)
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 

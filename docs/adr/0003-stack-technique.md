@@ -1,6 +1,6 @@
 # ADR 0003 — Java Spring Boot pour les services, React pour le frontend
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-11-24
 

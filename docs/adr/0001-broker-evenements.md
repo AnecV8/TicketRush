@@ -1,6 +1,6 @@
 # ADR 0001 — Redpanda comme bus d'événements
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-11-24
 
