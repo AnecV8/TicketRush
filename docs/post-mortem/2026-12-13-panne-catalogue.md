@@ -6,7 +6,7 @@
 | Gravité   | Majeure : la file d'attente, service en bon état, ne répond plus ; le budget d'erreur d'une heure est épuisé |
 | Durée     | Panne du catalogue de 72 s, erreurs jusqu'à 24 s après son redémarrage                                       |
 | Rédaction | Mariam (plateforme)                                                                                          |
-| Statut    | Cause comprise ; correction en relecture ([PR #46](https://github.com/AnecV8/TicketRush/pull/46))            |
+| Statut    | Corrigé par la [PR #46](https://github.com/AnecV8/TicketRush/pull/46), vérifié en rejouant la panne          |
 
 Ce post-mortem est **sans reproche** : il cherche ce qui, dans le système et dans notre façon de travailler, a laissé la panne se propager, et non qui s'est trompé.
 
@@ -109,16 +109,16 @@ La même panne rejouée sur `main` avec la correction de la [PR #46](https://git
 
 ## Actions
 
-État au 13/12/2026.
+État au 14/12/2026.
 
 | #  | Action                                                                                                                                                                              | Type       | Responsable | Lien                                                                                 | État            |
 |----|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|-------------|--------------------------------------------------------------------------------------|-----------------|
-| A1 | Délai de connexion de 2 s de la passerelle vers les services, et test `ServiceInjoignableTest`                                                                                      | Correction | Basma       | [PR #46](https://github.com/AnecV8/TicketRush/pull/46), ADR 0008                     | En relecture    |
+| A1 | Délai de connexion de 2 s de la passerelle vers les services, et test `ServiceInjoignableTest`                                                                                      | Correction | Basma       | [PR #46](https://github.com/AnecV8/TicketRush/pull/46), ADR 0008                     | Fait (#46)      |
 | A2 | Noter dans la section 8 que le SLO de latence, mesuré à la passerelle, ne compte pas l'attente d'un fil libre                                                                       | Détection  | Mariam      | [Section 8](../arc42/08-concepts-transverses.md#slo-et-budgets-derreur)              | Fait (cette PR) |
 | A3 | Ajouter « reste bloquée par un service arrêté » au risque R6, et le résultat de Q8 au risque R7                                                                                     | Suivi      | Mariam      | [Section 11](../arc42/11-risques-dette.md)                                           | Fait (cette PR) |
 | A4 | Après la fusion de A1 : mettre à jour le résultat de Q8 et la phrase « environ 50 s » de la section 8                                                                               | Suivi      | Mariam      | [Q8](../arc42/10-qualite.md#q8--diagnostic-dune-panne)                               | À faire         |
-| A5 | Ranger les 502 de la passerelle sous le service appelé, sur le panneau « Erreurs serveur (5xx), par service », comme le fait l'alerte                                               | Détection  | Mariam      | [Tableau de bord](../../observabilite/grafana/tableaux-de-bord/vente-en-direct.json) | À faire         |
-| A6 | Ne plus journaliser un avertissement à chaque tentative quand le topic `reservation.evenements` n'existe pas encore                                                                 | Détection  | Mariam      | [Analytique](../../src/analytique/README.md)                                         | À faire         |
+| A5 | Ranger les 502 de la passerelle sous le service appelé, sur le panneau « Erreurs serveur (5xx), par service », comme le fait l'alerte                                               | Détection  | Mariam      | [Tableau de bord](../../observabilite/grafana/tableaux-de-bord/vente-en-direct.json) | Fait (#49)      |
+| A6 | Filtrer du panneau des journaux l'avertissement répété à chaque tentative quand le topic `reservation.evenements` n'existe pas encore                                               | Détection  | Mariam      | [Tableau de bord](../../observabilite/grafana/tableaux-de-bord/vente-en-direct.json) | Fait (#50)      |
 | A7 | Un service qui accepte la connexion puis ne répond pas bloque encore la passerelle (pas de délai de lecture, à cause du flux SSE) : disjoncteur (*circuit breaker*) s'il se produit | Prévention | Basma       | ADR 0008 ([PR #46](https://github.com/AnecV8/TicketRush/pull/46)), risque R6         | À surveiller    |
 
 ## Méthode

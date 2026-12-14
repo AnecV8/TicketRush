@@ -9,4 +9,4 @@ Un incident fait l'objet d'un post-mortem quand il épuise le budget d'erreur d'
 
 | Date       | Incident                                                                             | Scénario | État                          |
 |------------|--------------------------------------------------------------------------------------|----------|-------------------------------|
-| 13/12/2026 | [Catalogue arrêté : la passerelle bloque toute l'API](2026-12-13-panne-catalogue.md) | Q8       | Correction en relecture (#46) |
+| 13/12/2026 | [Catalogue arrêté : la passerelle bloque toute l'API](2026-12-13-panne-catalogue.md) | Q8       | Corrigé (#46)                 |
