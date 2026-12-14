@@ -3,6 +3,8 @@ import ExigeRole from './auth/ExigeRole.jsx';
 import { useSession } from './auth/Session.jsx';
 import Accueil from './pages/Accueil.jsx';
 import FileAttente from './pages/FileAttente.jsx';
+import MesVentes from './pages/MesVentes.jsx';
+import TableauDeBord from './pages/TableauDeBord.jsx';
 
 // Chaque écran a sa route : on ajoute la sienne ici (file d'attente, réservation, tableau de bord organisateur).
 // Un écran réservé à un rôle s'enveloppe dans <ExigeRole role="...">.
@@ -12,6 +14,7 @@ export default function App() {
     <BrowserRouter>
       <header className="entete">
         <Link to="/" className="marque">TicketRush</Link>
+        {session.roles.includes('organisateur') && <Link to="/organisateur">Mes ventes</Link>}
         {session.connecte ? (
           <>
             <span>{session.nom}</span>
@@ -27,6 +30,11 @@ export default function App() {
           <Route
             path="/ventes/:spectacleId/file"
             element={<ExigeRole role="acheteur"><FileAttente /></ExigeRole>}
+          />
+          <Route path="/organisateur" element={<ExigeRole role="organisateur"><MesVentes /></ExigeRole>} />
+          <Route
+            path="/organisateur/spectacles/:spectacleId"
+            element={<ExigeRole role="organisateur"><TableauDeBord /></ExigeRole>}
           />
           <Route path="*" element={<p>Page introuvable.</p>} />
         </Routes>
