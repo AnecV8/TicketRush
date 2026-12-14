@@ -27,7 +27,7 @@ Services applicatifs :
 | `frontend`     | `src/frontend`        | Application web servie par nginx, qui renvoie `/api/**` vers la passerelle (ADR 0003, ADR 0012)                | 5173                                          | `passerelle` est démarrée                                                             |
 | `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                    | 8099                                          | `observabilite` est démarré                                                           |
 
-Chaque service applicatif a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL.
+Chaque service Java a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL. Le conteneur `frontend`, lui, a son healthcheck dans `docker-compose.yml` et sa mémoire limitée à 64 Mo.
 
 ## 7.2 Réseau
 
