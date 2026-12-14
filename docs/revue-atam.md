@@ -113,6 +113,6 @@ Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'
 |----|-------------------------------------------------------------------------------------------------------------------------------------|-------------|------------|-----------------|
 | V1 | ADR 0001, 0002, 0003 et 0007 passent à « Accepté »                                                                                  | Mariam      | 14/12/2026 | Fait (cette PR) |
 | V2 | ADR 0005, 0006, 0008, 0009, 0010 et 0012 passent à « Accepté »                                                                      | Basma       | 14/12/2026 | Fait (cette PR) |
-| V3 | ADR 0011 reste « Proposé » : le sujet demande CQRS pour le catalogue ; reprise avec une table de lecture, puis mise à jour de l'ADR | Basma       | À REMPLIR  | À faire         |
+| V3 | ADR 0011 révisé : modèle de lecture séparé (CQRS) du catalogue, fait par la #60                                                     | Basma       | 14/12/2026 | Fait (#60)      |
 | V4 | ADR 0004 reste « Proposé » jusqu'à la confirmation du découpage de la vente par Sihem                                               | Sihem       | À REMPLIR  | À faire         |
 | V5 | ADR de la cohérence du stock (Q1) et de la saga (Q3)                                                                                | Sihem       | À REMPLIR  | À faire         |
