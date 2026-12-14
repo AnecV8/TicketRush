@@ -96,8 +96,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build and start the gateway, the catalogue and their dependencies
-        run: docker compose up -d --build --wait --wait-timeout 300 passerelle catalogue
+      # Mêmes images et même cache que les jobs « Service Java » : pas de nouveau téléchargement depuis Maven Central.
+      # Les noms ticketrush-<service> sont ceux que Compose attend (COMPOSE_PROJECT_NAME) : il ne reconstruit rien.
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the passerelle image
+        uses: docker/build-push-action@v6
+        with:
+          context: src/passerelle
+          tags: ticketrush-passerelle
+          load: true
+          cache-from: type=gha,scope=passerelle
+
+      - name: Build the catalogue image
+        uses: docker/build-push-action@v6
+        with:
+          context: src/catalogue
+          tags: ticketrush-catalogue
+          load: true
+          cache-from: type=gha,scope=catalogue
+
+      - name: Start the gateway, the catalogue and their dependencies
+        run: docker compose up -d --wait --wait-timeout 300 passerelle catalogue
 
       - name: Read the catalogue through the gateway with k6 (Q14 thresholds)
         run: >
