@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import ExigeRole from './auth/ExigeRole.jsx';
 import { useSession } from './auth/Session.jsx';
 import Accueil from './pages/Accueil.jsx';
+import FicheSpectacle from './pages/FicheSpectacle.jsx';
 import FileAttente from './pages/FileAttente.jsx';
 import MesVentes from './pages/MesVentes.jsx';
 import TableauDeBord from './pages/TableauDeBord.jsx';
@@ -27,6 +28,7 @@ export default function App() {
       <main className="contenu">
         <Routes>
           <Route path="/" element={<Accueil />} />
+          <Route path="/spectacles/:spectacleId" element={<FicheSpectacle />} />
           <Route
             path="/ventes/:spectacleId/file"
             element={<ExigeRole role="acheteur"><FileAttente /></ExigeRole>}

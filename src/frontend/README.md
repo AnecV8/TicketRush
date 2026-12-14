@@ -31,7 +31,8 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 
 | Route                                    | Écran                                                                                                              |
 |------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| `/`                                      | Spectacles à venir, avec un lien vers la file d'attente de chaque vente                                            |
+| `/`                                      | Spectacles à venir et recherche par date, lieu et artiste (critères dans l'adresse : `/?lieu=paris`)               |
+| `/spectacles/{spectacleId}`              | Fiche d'un spectacle : artiste, salle, date, plan de salle (catégories, prix, places), lien vers la file d'attente |
 | `/ventes/{spectacleId}/file`             | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation              |
 | `/ventes/{spectacleId}/reservation`      | Réservation (écran de Sihem, à venir)                                                                              |
 | `/organisateur`                          | Spectacles, pour choisir la vente à suivre (rôle `organisateur`)                                                   |
@@ -51,4 +52,4 @@ Le tableau de bord lit le flux SSE de l'analytique avec `lireFlux` (`src/api/flu
 
 ## Tests
 
-`npm test` lance les tests de `appelerApi`, des calculs de la file d'attente et de la lecture du flux SSE (Vitest). Ils tournent aussi dans la construction de l'image et en CI.
+`npm test` lance les tests de `appelerApi`, de la recherche du catalogue, des calculs de la file d'attente et de la lecture du flux SSE (Vitest). Ils tournent aussi dans la construction de l'image et en CI.
