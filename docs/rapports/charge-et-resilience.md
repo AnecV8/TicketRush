@@ -6,13 +6,13 @@ Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](.
 
 ## Environnement de mesure
 
-| Élément         | Valeur                                                                                                                  |
-|-----------------|-------------------------------------------------------------------------------------------------------------------------|
-| Poste           | Un seul poste Windows avec Docker Desktop et 8 Go de mémoire : 6 cœurs, partagé avec un autre projet, pour la première mesure de Q4 (12/12) ; 8 processeurs pour la seconde (14/12) |
-| Pile            | Toute la pile de `docker-compose.yml` sur ce poste ; chaque service Java limité à 512 Mo (contrainte T2, ADR 0003)     |
-| Générateur      | k6, lancé dans le réseau Docker du projet ([`load-tests/`](../../load-tests/README.md))                                 |
-| Observation     | Métriques, traces et journaux dans Grafana (ADR 0002), alertes de la [section 8](../arc42/08-concepts-transverses.md#alertes) |
-| Limite connue   | k6 et toute la pile se partagent le même processeur : un seuil manqué mesure aussi le poste (risque R1, [section 11](../arc42/11-risques-dette.md)) |
+| Élément       | Valeur                                                                                                                                                                                                                         |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Poste         | Deux postes Windows différents, avec Docker Desktop et 8 Go de mémoire : celui de Basma (6 cœurs, partagé avec un autre projet) pour la première mesure de Q4 (12/12), celui de Mariam (8 processeurs) pour la seconde (14/12) |
+| Pile          | Toute la pile de `docker-compose.yml` sur le poste de mesure ; chaque service Java limité à 512 Mo (contrainte T2, ADR 0003)                                                                                                   |
+| Générateur    | k6, lancé dans le réseau Docker du projet ([`load-tests/`](../../load-tests/README.md))                                                                                                                                        |
+| Observation   | Métriques, traces et journaux dans Grafana (ADR 0002), alertes de la [section 8](../arc42/08-concepts-transverses.md#alertes)                                                                                                  |
+| Limite connue | k6 et toute la pile se partagent le même processeur : un seuil manqué mesure aussi le poste (risque R1, [section 11](../arc42/11-risques-dette.md))                                                                            |
 
 ## Synthèse
 
