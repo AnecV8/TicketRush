@@ -148,8 +148,8 @@ services:
     depends_on:
       passerelle:
         condition: service_started
-        
-  # le service et son prestataire de paiement (ADR 0013, ADR 0014).
+
+  # Partie Réservation : le service et son prestataire de paiement (ADR 0013, ADR 0014).
   reservation:
     build: ./src/reservation
     environment:
@@ -169,6 +169,7 @@ services:
         condition: service_started
 
   # Prestataire de paiement simulé et instable (contrainte T5). Réglages : TAUX_REFUS, TAUX_PANNE, LATENCE_MS.
+  # Démonstration de Q3 : docker compose stop paiement-simule pendant la vente.
   paiement-simule:
     build: ./src/paiement-simule
     environment:

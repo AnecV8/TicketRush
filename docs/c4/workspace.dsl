@@ -20,7 +20,22 @@ workspace "TicketRush" {
         ecouteCatalogue = component "Écoute du catalogue" "Lit VenteProgrammee, écarte les messages illisibles" "Spring Kafka"
         publication = component "Publication des événements" "Publie entrées, doublons et admissions, sur un fil séparé" "Spring Kafka"
       }
-      reservation = container "Réservation et paiement" "Bloque les places dans PostgreSQL (ADR 0013), conduit la saga de paiement et émet les billets (ADR 0014)" "Java, Spring Boot"
+      reservation = container "Réservation et paiement" "Bloque les places dans PostgreSQL (ADR 0013), conduit la saga de paiement et émet les billets (ADR 0014)" "Java, Spring Boot" {
+        # Architecture hexagonale (ADR 0005) : domaine et cas d'utilisation au centre, adaptateurs autour (ADR 0013, ADR 0014).
+        apiReservation = component "API de réservation" "Plan de salle, réserver, payer, consulter une réservation" "Spring MVC (ReservationControleur)"
+        securiteReservation = component "Sécurité de la réservation" "Revérifie le jeton d'accès (rôle acheteur) et le jeton d'admission, dont la vente (ADR 0006)" "Spring Security, Nimbus JOSE"
+        reserver = component "Réserver des places" "1 à 4 places, tout ou rien, clé d'idempotence" "Cas d'utilisation"
+        payer = component "Payer la réservation" "Orchestre la saga : deux transactions, appel au prestataire hors transaction" "Cas d'utilisation"
+        expirer = component "Expirer les réservations" "Remet en vente les places non payées après 5 min" "Cas d'utilisation"
+        ouvrirVente = component "Ouvrir la vente" "Crée le stock à partir de VenteProgrammee" "Cas d'utilisation"
+        agregatReservation = component "Réservation" "Agrégat et machine à états de la saga" "Domaine, Java pur"
+        stock = component "Stock de places" "Blocage par mise à jour conditionnelle, billets (ADR 0013)" "Spring JDBC (StockJdbc)"
+        reservationsJdbc = component "Réservations enregistrées" "Verrou optimiste par la colonne version" "Spring JDBC"
+        tacheExpiration = component "Tâche d'expiration" "Lance un passage d'expiration toutes les 5 s" "Spring @Scheduled"
+        clientPaiement = component "Client du prestataire" "Couche anticorruption : délais de 500 ms et 2 s, disjoncteur, clé d'idempotence" "RestClient"
+        boiteEnvoiReservation = component "Boîte d'envoi et relais" "VenteConfirmee et StockEpuise, publiés toutes les 500 ms" "Spring JDBC, Spring Kafka"
+        ecouteCatalogueReservation = component "Écoute du catalogue (réservation)" "Lit VenteProgrammee, sans effet en double" "Spring Kafka"
+      }
       analytique = container "Analytique temps réel" "Agrège les ventes et la file d'attente, pousse le tableau de bord en SSE (ADR 0007)" "Java, Spring Boot"
       postgres = container "PostgreSQL" "Un schéma par service" "PostgreSQL 16" "Base"
       redis = container "Redis" "File d'attente et cache du catalogue" "Redis 7" "Base"
@@ -82,6 +97,30 @@ workspace "TicketRush" {
     filesRedis -> redis "Lit et écrit" "RESP"
     ecouteCatalogue -> redpanda "Consomme catalogue.evenements" "Kafka" "Evenement"
     publication -> redpanda "Publie file-attente.evenements" "Kafka" "Evenement"
+
+    passerelle -> securiteReservation "Route /api/reservations/** avec le jeton d'accès et le jeton d'admission" "HTTP"
+    securiteReservation -> apiReservation "Laisse passer les acheteurs admis"
+    securiteReservation -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
+    apiReservation -> reserver "Appelle"
+    apiReservation -> payer "Appelle"
+    reserver -> stock "Bloque les places demandées, si elles sont libres"
+    reserver -> agregatReservation "Crée la réservation"
+    reserver -> reservationsJdbc "Enregistre la réservation"
+    payer -> agregatReservation "Fait avancer la machine à états"
+    payer -> clientPaiement "Débite l'acheteur"
+    payer -> stock "Vend les places ou les libère"
+    payer -> boiteEnvoiReservation "Dépose VenteConfirmee et StockEpuise"
+    tacheExpiration -> expirer "Lance un passage"
+    expirer -> reservationsJdbc "Expire, avec le verrou optimiste"
+    expirer -> stock "Libère les places"
+    ecouteCatalogueReservation -> ouvrirVente "Transmet la vente"
+    ouvrirVente -> stock "Crée les places"
+    stock -> postgres "Lit et écrit" "JDBC"
+    reservationsJdbc -> postgres "Lit et écrit" "JDBC"
+    boiteEnvoiReservation -> postgres "Écrit et relit la boîte d'envoi" "JDBC"
+    boiteEnvoiReservation -> redpanda "Publie reservation.evenements" "Kafka" "Evenement"
+    ecouteCatalogueReservation -> redpanda "Consomme catalogue.evenements" "Kafka" "Evenement"
+    clientPaiement -> paiement "Débite le client" "HTTPS"
   }
   views {
     systemContext ticketrush "Contexte" {
@@ -93,6 +132,10 @@ workspace "TicketRush" {
       autolayout lr
     }
     component fileAttente "Composants-file-attente" {
+      include *
+      autolayout lr
+    }
+    component reservation "Composants-reservation" {
       include *
       autolayout lr
     }

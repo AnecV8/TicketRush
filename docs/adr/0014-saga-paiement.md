@@ -2,7 +2,7 @@
 
 Statut : Proposé
 
-Date : 2026-12-07
+Date : 2026-12-14
 
 Scénario(s) de qualité concerné(s) : Q1, Q3, Q6, Q7
 

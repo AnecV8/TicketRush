@@ -24,10 +24,12 @@ Services applicatifs :
 | `catalogue`    | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009)                           | Aucun : joignable par la passerelle seulement | `postgres`, `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
 | `file-attente` | `src/file-attente`    | File d'attente des ventes dans Redis, admission de N acheteurs par seconde et jeton d'admission (ADR 0010)     | Aucun : joignable par la passerelle seulement | `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré             |
 | `analytique`   | `src/analytique`      | Agrégats des topics du catalogue, de la réservation et de la file d'attente, tableau de bord en SSE (ADR 0007) | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré          |
+| `reservation`  | `src/reservation`     | Stock de places, saga de paiement et billets, publie `reservation.evenements` par une boîte d'envoi (ADR 0013, ADR 0014) | Aucun : joignable par la passerelle seulement |
+| `paiement-simule` | `src/paiement-simule` | Prestataire de paiement simulé et instable (contrainte T5), réglé par `TICKETRUSH_TAUX_REFUS`, `TICKETRUSH_TAUX_PANNE`, `TICKETRUSH_LATENCE_PAIEMENT_MS` | Aucun : appelé par la réservation seulement   |
 | `frontend`     | `src/frontend`        | Application web servie par nginx, qui renvoie `/api/**` vers la passerelle (ADR 0003, ADR 0012)                | 5173                                          | `passerelle` est démarrée                                                             |
 | `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                    | 8099                                          | `observabilite` est démarré                                                           |
 
-Chaque service Java a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL. Le conteneur `frontend`, lui, a son healthcheck dans `docker-compose.yml` et sa mémoire limitée à 64 Mo.
+Chaque service Java a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL. Le conteneur `frontend`, lui, a son healthcheck dans `docker-compose.yml` et sa mémoire limitée à 64 Mo. Le prestataire de paiement simulé, un seul fichier Java sans Spring, a son propre healthcheck (`/sante`) et 256 Mo.
 
 ## 7.2 Réseau
 

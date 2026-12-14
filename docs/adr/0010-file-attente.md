@@ -20,7 +20,7 @@ Elle doit aussi être équitable : admettre dans l'ordre d'arrivée (Q12), ne do
 - Après l'ouverture, le rang est l'**ordre d'arrivée**, donné par un compteur Redis (`INCR`) : deux acheteurs à 100 ms d'écart sont admis dans cet ordre (Q12).
 
 **Admission :**
-- Chaque seconde, la file admet les **N premiers** (H2). Un verrou Redis, tenu pendant tout le tour et rendu à la fin par l'instance qui l'a pris (10 s au plus si elle s'arrête), fait qu'une seule instance admet à la fois pour une vente : avec un verrou plus court que le tour, deux tours admettaient les mêmes acheteurs (test Q12). Le jeton de chaque admis est enregistré avant qu'il soit retiré de la file : il n'est jamais ni dans la file ni admis. N est un paramètre de configuration, fixé à partir de la capacité de la réservation mesurée par Sihem, puis vérifié par le test k6.
+- Chaque seconde, la file admet les **N premiers** (H2). Un verrou Redis, tenu pendant tout le tour et rendu à la fin par l'instance qui l'a pris (10 s au plus si elle s'arrête), fait qu'une seule instance admet à la fois pour une vente : avec un verrou plus court que le tour, deux tours admettaient les mêmes acheteurs (test Q12). Le jeton de chaque admis est enregistré avant qu'il soit retiré de la file : il n'est jamais ni dans la file ni admis. N est un paramètre de configuration, fixé à partir de la capacité de la réservation mesurée par Siham, puis vérifié par le test k6.
 - Un acheteur admis reçoit un **jeton d'admission** (ADR 0006) : un JWT signé ES256 par la clé privée de la file, qui contient son compte, la vente, un identifiant unique et une expiration à 10 minutes.
 - Le temps d'attente affiché vaut `position / N` secondes.
 

@@ -28,6 +28,6 @@ Un acteur malveillant est pris en compte sans être un partenaire : robots qui o
 |-----------------------------------|-------------------------|--------------------------------------------------------|---------------------------------------------------------------------------------------|
 | Parcours acheteur et organisateur | Navigateur              | HTTPS, JSON                                            | Passerelle d'API, seul point d'entrée ([ADR 0004](../adr/0004-decoupage-services.md)) |
 | Connexion des utilisateurs        | Navigateur              | OpenID Connect, code d'autorisation + PKCE             | Keycloak, puis jeton d'accès vérifié par la passerelle                                |
-| Paiement                          | Prestataire de paiement | HTTPS, JSON, clé d'idempotence (détail fixé par Sihem) | Appel sortant du service Réservation                                                  |
+| Paiement                          | Prestataire de paiement | HTTPS, JSON : `POST /paiements`, clé d'idempotence = identifiant de la réservation, réponse en 2 s au plus ([ADR 0014](../adr/0014-saga-paiement.md)) | Appel sortant du service Réservation                                                  |
 
 Les échanges entre services (événements Redpanda, télémétrie OTLP) sont internes : ils sont décrits dans la [vue des blocs](05-vue-blocs.md) et les [concepts transverses](08-concepts-transverses.md).

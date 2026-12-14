@@ -72,6 +72,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : pic de la mise en vente
 - **Réponse** : la place est réservée temporairement ou refusée
 - **Mesure** : p95 < 1 s, moins de 1 % d'erreurs serveur
+- **Résultat mesuré** : pas encore mesuré au 14/12/2026. Le test k6 [`q1-zero-survente.js`](../../load-tests/q1-zero-survente.js) mesure aussi le p95 de la réservation (seuil de 1 s) : à lancer sur un poste qui tient la pile complète (risque R1).
 
 ### Q3 — Panne du prestataire de paiement
 - **Source** : prestataire de paiement simulé
@@ -80,6 +81,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : vente en cours, charge normale à forte
 - **Réponse** : les paiements en échec déclenchent la compensation ; les places réservées sont libérées à l'expiration ; la file et le catalogue continuent de fonctionner
 - **Mesure** : 0 place perdue, 0 place vendue deux fois
+- **Résultat mesuré** : pas encore mesuré en charge au 14/12/2026. Vérifié par les tests de la saga ([`PayerReservationTest`](../../src/reservation/src/test/java/fr/esgi/ticketrush/reservation/application/PayerReservationTest.java)) : prestataire indisponible, places gardées puis libérées à l'expiration ; paiement refusé, places libérées ; aucun double débit. Démonstration : `docker compose stop paiement-simule` ([section 6](06-vue-execution.md)).
 
 ### Q6 — Fraîcheur de l'analytique
 - **Source** : service de réservation
@@ -106,6 +108,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Environnement** : vente en cours
 - **Réponse** : le trafic bascule sur les instances restantes ; les réservations en cours sont reprises ou expirent proprement
 - **Mesure** : la vente reprend en moins de 30 s, aucune réservation confirmée perdue
+- **Résultat mesuré** : pas encore mesuré au 14/12/2026 : il faut deux instances de la réservation derrière la passerelle. Les réservations d'une instance arrêtée sont reprises par l'expiration des autres ([ADR 0014](../adr/0014-saga-paiement.md)) ; le temps de reprise reste à mesurer (risque R8).
 
 ### Q8 — Diagnostic d'une panne
 - **Source** : comité, pendant la soutenance
