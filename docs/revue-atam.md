@@ -34,7 +34,7 @@ Vocabulaire ATAM :
 | File d'attente dans Redis, tirage au sort, admission à débit fixe N       | 0010       | Q2, Q4, Q12, Q13       |
 | Jetons signés vérifiés à la passerelle et dans chaque service             | 0006       | Q5, Q13                |
 | Passerelle servlet, pool de 200 fils, délai de connexion de 2 s           | 0008       | Q4, Q8                 |
-| Cache-aside du catalogue dans Redis, expiration 5 s                       | 0011       | Q14                    |
+| Modèle de lecture séparé (CQRS) et cache Redis, expiration 5 s            | 0011       | Q14                    |
 | Analytique : consommateur idempotent par lots, agrégats PostgreSQL, SSE   | 0007       | Q6, Q9                 |
 | OpenTelemetry, otel-lgtm, SLO et alertes versionnés                       | 0002       | Q8                     |
 | Application web servie par nginx, API appelée par la même origine         | 0012       | Q4, Q5, Q11            |
@@ -113,6 +113,6 @@ Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'
 |----|-------------------------------------------------------------------------------------------------------------------------------------|-------------|------------|-----------------|
 | V1 | ADR 0001, 0002, 0003 et 0007 passent à « Accepté »                                                                                  | Mariam      | 14/12/2026 | Fait (cette PR) |
 | V2 | ADR 0005, 0006, 0008, 0009, 0010 et 0012 passent à « Accepté »                                                                      | Basma       | 14/12/2026 | Fait (cette PR) |
-| V3 | ADR 0011 révisé : modèle de lecture séparé (CQRS) du catalogue, fait par la #60                                                     | Basma       | 14/12/2026 | Fait (#60)      |
+| V3 | ADR 0011 révisé (CQRS du catalogue, #60) et passé à « Accepté »                                                                     | Basma       | 14/12/2026 | Fait (#60)      |
 | V4 | ADR 0004 reste « Proposé » jusqu'à la confirmation du découpage de la vente par Sihem                                               | Sihem       | À REMPLIR  | À faire         |
 | V5 | ADR de la cohérence du stock (Q1) et de la saga (Q3)                                                                                | Sihem       | À REMPLIR  | À faire         |

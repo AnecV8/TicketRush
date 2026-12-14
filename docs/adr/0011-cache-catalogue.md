@@ -1,6 +1,6 @@
 # ADR 0011 — Catalogue : modèle de lecture séparé (CQRS) et cache Redis
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12, révisé le 2026-12-14 (revue ATAM, action V3 : le sujet demande un modèle de lecture séparé)
 
