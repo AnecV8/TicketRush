@@ -199,6 +199,8 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+      topics:
+        condition: service_completed_successfully
       paiement-simule:
         condition: service_healthy
       observabilite:
