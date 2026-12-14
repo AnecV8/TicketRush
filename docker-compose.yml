@@ -47,6 +47,23 @@ services:
       timeout: 5s
       retries: 10
 
+  # Crée les topics avec leurs 3 partitions avant le démarrage des services (clé = identifiant de l'agrégat).
+  # Sinon, un service qui s'abonne avant que le producteur crée son topic le fait créer par Redpanda
+  # avec 1 seule partition : mesuré le 14/12/2026, la file d'attente ignorait alors 2 ventes sur 3 pendant 5 min.
+  # Un topic qui existe déjà est laissé tel quel.
+  topics:
+    image: redpandadata/redpanda:v24.2.7
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - |
+        for topic in catalogue.evenements file-attente.evenements reservation.evenements; do
+          rpk topic create "$$topic" --partitions 3 --replicas 1 -X brokers=redpanda:9092 \
+            || rpk topic describe "$$topic" -X brokers=redpanda:9092 > /dev/null || exit 1
+        done
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command: start-dev --import-realm
@@ -73,6 +90,19 @@ services:
       - ./observabilite/grafana/tableaux-de-bord.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ticketrush.yaml:ro
       - ./observabilite/grafana/tableaux-de-bord:/otel-lgtm/ticketrush-tableaux-de-bord:ro
       - ./observabilite/grafana/alertes.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ticketrush.yaml:ro
+      - ./observabilite/otelcol-config.yaml:/otel-lgtm/otelcol-config.yaml:ro
+    environment:
+      # Les alertes partent par courriel vers Mailpit (service courriel), lisible sur http://localhost:8025.
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: courriel:1025
+      GF_SMTP_FROM_ADDRESS: alertes@ticketrush.test
+      GF_SMTP_FROM_NAME: Alertes TicketRush
+
+  # Boîte de réception locale des alertes (H7) : rien ne sort du poste.
+  courriel:
+    image: axllent/mailpit:v1.21.8
+    ports: ["8025:8025"]
+    mem_limit: 64m
 
   passerelle:
     build: ./src/passerelle
@@ -98,6 +128,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      topics:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
       observabilite:
@@ -114,6 +146,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      topics:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
       observabilite:
@@ -130,6 +164,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      topics:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
       observabilite:

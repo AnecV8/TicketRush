@@ -1,0 +1,86 @@
+# Configuration du collecteur OpenTelemetry de l'image grafana/otel-lgtm:0.8.1, recopiée telle quelle,
+# plus une sonde HTTP de l'application web (H8 de l'Event Storming de la plateforme) : nginx n'envoie aucune
+# métrique, donc sans elle l'arrêt de l'application web ne déclencherait aucune alerte.
+# Et des sondes pour PostgreSQL, Redis et Redpanda : arrêtés, ils ne sont nommés par aucune alerte sans eux
+# (PostgreSQL arrêté le 14/12/2026 : conteneurs des services toujours « healthy », alerte 5xx après 73 s seulement).
+# À recopier de nouveau depuis l'image si sa version change dans docker-compose.yml.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  prometheus/collector:
+    config:
+      scrape_configs:
+        - job_name: 'opentelemetry-collector'
+          static_configs:
+            - targets: ['localhost:8888']
+
+  # Une requête GET sur l'application web toutes les 10 s : métrique httpcheck_status (1 pour la classe de réponse obtenue).
+  httpcheck/application-web:
+    targets:
+      - endpoint: http://frontend:80/
+        method: GET
+      # Redpanda prêt (API d'administration). Le récepteur kafkametrics ne convient pas : arrêté, Redpanda y reste
+      # compté comme présent, le client Kafka gardant la dernière liste de brokers connue (essai du 14/12/2026).
+      - endpoint: http://redpanda:9644/v1/status/ready
+        method: GET
+    collection_interval: 10s
+
+  # Interrogés toutes les 10 s ; arrêté, un composant ne répond plus : alerte « Composant d'infrastructure muet ».
+  # Compte PostgreSQL de développement, le même que dans docker-compose.yml (dette D12).
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: ticketrush
+    password: ticketrush
+    databases: [ticketrush]
+    tls:
+      insecure: true
+    collection_interval: 10s
+  redis:
+    endpoint: redis:6379
+    collection_interval: 10s
+
+processors:
+  batch:
+
+exporters:
+  otlphttp/metrics:
+    endpoint: http://localhost:9090/api/v1/otlp
+    tls:
+      insecure: true
+  otlphttp/traces:
+    endpoint: http://localhost:4418
+    tls:
+      insecure: true
+  otlphttp/logs:
+    endpoint: http://localhost:3100/otlp
+    tls:
+      insecure: true
+  debug/metrics:
+    verbosity: detailed
+  debug/traces:
+    verbosity: detailed
+  debug/logs:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/traces]
+      #exporters: [otlphttp/traces,debug/traces]
+    metrics:
+      receivers: [otlp,prometheus/collector,httpcheck/application-web,postgresql,redis]
+      processors: [batch]
+      exporters: [otlphttp/metrics]
+      #exporters: [otlphttp/metrics,debug/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/logs]
+      #exporters: [otlphttp/logs,debug/logs]

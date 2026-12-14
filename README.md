@@ -12,8 +12,10 @@ docker compose up -d
 - `docs/adr/` : décisions d'architecture 
 - `docs/c4/` : diagrammes C4 en Structurizr DSL
 - `docs/arc42/` : dossier d'architecture
+- `docs/rapports/` : rapport des tests de charge et de résilience
 - `docs/domaine/` : Event Storming, sous-domaines et carte de contexte
 - `docs/securite/` : modèle de menaces STRIDE
+- `docs/runbook.md` : que faire quand une alerte arrive
 - `docs/post-mortem/` : post-mortems des incidents
 - `src/` : code
 - `contrats/` : schémas des événements échangés par Redpanda

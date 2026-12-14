@@ -8,13 +8,16 @@ Tout le système est décrit dans [`docker-compose.yml`](../../docker-compose.ym
 
 Infrastructure :
 
-| Service         | Image                            | Rôle                                                                  | Port(s) hôte     | Healthcheck                            | Persistance                                                          |
-|-----------------|----------------------------------|-----------------------------------------------------------------------|------------------|----------------------------------------|----------------------------------------------------------------------|
-| `postgres`      | `postgres:16.4`                  | Base relationnelle, un schéma par service (ADR 0004)                  | 5432             | `pg_isready`                           | Volume nommé `postgres-data`                                         |
-| `redis`         | `redis:7.4`                      | Stockage en mémoire, usage précisé par les ADR des modules            | 6379             | `redis-cli ping`                       | Aucune                                                               |
-| `redpanda`      | `redpandadata/redpanda:v24.2.7`  | Bus d'événements compatible Kafka (ADR 0001)                          | 19092            | `rpk cluster health`                   | Aucune                                                               |
-| `keycloak`      | `quay.io/keycloak/keycloak:26.0` | Fournisseur d'identité (OIDC, ADR 0006)                               | 8180             | `/health/ready` (port de gestion 9000) | Aucune (base H2 interne) ; realm importé de `keycloak/` au démarrage |
-| `observabilite` | `grafana/otel-lgtm:0.8.1`        | Collecteur OpenTelemetry, Prometheus, Tempo, Loki, Grafana (ADR 0002) | 3000, 4317, 4318 | Aucun                                  | Aucune ; tableaux de bord chargés de `observabilite/grafana/`        |
+| Service         | Image                            | Rôle                                                                                          | Port(s) hôte     | Healthcheck                            | Persistance                                                                                   |
+|-----------------|----------------------------------|-----------------------------------------------------------------------------------------------|------------------|----------------------------------------|-----------------------------------------------------------------------------------------------|
+| `postgres`      | `postgres:16.4`                  | Base relationnelle, un schéma par service (ADR 0004)                                          | 5432             | `pg_isready`                           | Volume nommé `postgres-data`                                                                  |
+| `redis`         | `redis:7.4`                      | Stockage en mémoire, usage précisé par les ADR des modules                                    | 6379             | `redis-cli ping`                       | Aucune                                                                                        |
+| `redpanda`      | `redpandadata/redpanda:v24.2.7`  | Bus d'événements compatible Kafka (ADR 0001)                                                  | 19092            | `rpk cluster health`                   | Aucune                                                                                        |
+| `keycloak`      | `quay.io/keycloak/keycloak:26.0` | Fournisseur d'identité (OIDC, ADR 0006)                                                       | 8180             | `/health/ready` (port de gestion 9000) | Aucune (base H2 interne) ; realm importé de `keycloak/` au démarrage                          |
+| `observabilite` | `grafana/otel-lgtm:0.8.1`        | Collecteur OpenTelemetry, Prometheus, Tempo, Loki, Grafana (ADR 0002)                         | 3000, 4317, 4318 | Aucun                                  | Aucune ; tableaux de bord, alertes et configuration du collecteur chargés de `observabilite/` |
+| `courriel`      | `axllent/mailpit:v1.21.8`        | Boîte de réception locale des courriels d'alerte de Grafana (Mailpit) : rien ne sort du poste | 8025             | Celui de l'image                       | Aucune                                                                                        |
+
+Le conteneur `topics` (même image que Redpanda) crée au démarrage les topics `catalogue.evenements`, `file-attente.evenements` et `reservation.evenements`, avec 3 partitions, puis s'arrête. Le catalogue, la file d'attente et l'analytique ne démarrent qu'après sa réussite. `docker compose ps` ne le montre donc pas ; `docker compose ps -a` le montre arrêté (`Exited (0)`).
 
 Services applicatifs :
 
@@ -44,16 +47,17 @@ Redpanda expose deux adresses, car un client Kafka se reconnecte à l'adresse qu
 
 Les autres adresses utiles :
 
-| Usage                                         | Depuis un conteneur  | Depuis l'hôte           |
-|-----------------------------------------------|----------------------|-------------------------|
-| API de TicketRush (passerelle)                | `passerelle:8080`    | `http://localhost:8080` |
-| Catalogue, sans passer par la passerelle      | `catalogue:8080`     | —                       |
-| File d'attente, sans passer par la passerelle | `file-attente:8080`  | —                       |
-| Analytique, sans passer par la passerelle     | `analytique:8080`    | —                       |
-| Envoi de télémétrie OTLP (gRPC)               | `observabilite:4317` | `localhost:4317`        |
-| Envoi de télémétrie OTLP (HTTP)               | `observabilite:4318` | `localhost:4318`        |
-| Grafana                                       | —                    | `http://localhost:3000` |
-| Console Keycloak                              | `keycloak:8080`      | `http://localhost:8180` |
+| Usage                                         | Depuis un conteneur    | Depuis l'hôte           |
+|-----------------------------------------------|------------------------|-------------------------|
+| API de TicketRush (passerelle)                | `passerelle:8080`      | `http://localhost:8080` |
+| Catalogue, sans passer par la passerelle      | `catalogue:8080`       | —                       |
+| File d'attente, sans passer par la passerelle | `file-attente:8080`    | —                       |
+| Analytique, sans passer par la passerelle     | `analytique:8080`      | —                       |
+| Envoi de télémétrie OTLP (gRPC)               | `observabilite:4317`   | `localhost:4317`        |
+| Envoi de télémétrie OTLP (HTTP)               | `observabilite:4318`   | `localhost:4318`        |
+| Grafana                                       | —                      | `http://localhost:3000` |
+| Courriels d'alerte (Mailpit)                  | `courriel:1025` (SMTP) | `http://localhost:8025` |
+| Console Keycloak                              | `keycloak:8080`        | `http://localhost:8180` |
 
 Keycloak est publié sur le port 8180 pour laisser le port 8080 à la passerelle.
 
