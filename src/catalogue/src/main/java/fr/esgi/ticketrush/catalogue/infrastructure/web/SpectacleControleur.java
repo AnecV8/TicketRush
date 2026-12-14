@@ -2,10 +2,12 @@ package fr.esgi.ticketrush.catalogue.infrastructure.web;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,10 +16,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.esgi.ticketrush.catalogue.application.ConsulterCatalogue;
 import fr.esgi.ticketrush.catalogue.application.ProgrammerSpectacle;
+import fr.esgi.ticketrush.catalogue.application.RechercherSpectacles;
 import fr.esgi.ticketrush.catalogue.application.ResumeSpectacle;
 import fr.esgi.ticketrush.catalogue.domaine.CategorieDePlaces;
 import jakarta.validation.Valid;
@@ -32,10 +36,12 @@ class SpectacleControleur {
 
     private final ProgrammerSpectacle programmer;
     private final ConsulterCatalogue consulter;
+    private final RechercherSpectacles rechercher;
 
-    SpectacleControleur(ProgrammerSpectacle programmer, ConsulterCatalogue consulter) {
+    SpectacleControleur(ProgrammerSpectacle programmer, ConsulterCatalogue consulter, RechercherSpectacles rechercher) {
         this.programmer = programmer;
         this.consulter = consulter;
+        this.rechercher = rechercher;
     }
 
     /** L'organisateur est celui du jeton (sub) : il ne peut pas programmer au nom d'un autre. */
@@ -47,9 +53,12 @@ class SpectacleControleur {
         return ResponseEntity.created(URI.create("/api/catalogue/spectacles/" + id)).body(Map.of("id", id));
     }
 
+    /** Spectacles à venir, filtrés si besoin : ?date=2026-12-20&lieu=paris&artiste=orchestre (chaque critère facultatif). */
     @GetMapping
-    List<ResumeSpectacle> aVenir() {
-        return consulter.spectaclesAVenir();
+    List<ResumeSpectacle> aVenir(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                 @RequestParam(required = false) String lieu,
+                                 @RequestParam(required = false) String artiste) {
+        return rechercher.rechercher(new RechercherSpectacles.Criteres(date, lieu, artiste));
     }
 
     @GetMapping("/{id}")

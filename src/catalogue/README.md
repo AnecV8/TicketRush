@@ -8,6 +8,7 @@ Spectacles et places mis en vente. Créé à partir du [gabarit de service](../g
 |--------------------------------------|---------------------|----------------------------------------------------------|
 | `POST /api/catalogue/spectacles`     | Rôle `organisateur` | 201 et l'`id` du spectacle ; 400 si une règle est violée |
 | `GET /api/catalogue/spectacles`      | Public              | Spectacles à venir, résumés par catégorie                |
+| `GET /api/catalogue/spectacles?date=2026-12-20&lieu=paris&artiste=orchestre` | Public | Recherche : chaque critère est facultatif |
 | `GET /api/catalogue/spectacles/{id}` | Public              | Un spectacle, ou 404                                     |
 
 Exemple de programmation :
@@ -24,6 +25,14 @@ Exemple de programmation :
 `artiste` et `salle` sont facultatifs ; `lieu` est la ville. Le plan de salle, ce sont les catégories : nom, prix et nombre de places.
 
 Règles : l'ouverture de la vente est dans le futur et avant le début du spectacle, 5 000 places au plus, noms de catégorie en minuscules et sans doublon.
+
+## Recherche
+
+- `date` : le jour du spectacle, à l'heure de Paris (format `AAAA-MM-JJ`).
+- `lieu` : une partie de la ville ou de la salle ; `artiste` : une partie du nom de l'artiste.
+- Majuscules et accents ne comptent pas (« zenith » trouve « Zénith »).
+
+La recherche filtre la liste des spectacles à venir déjà en cache : elle ne lit pas PostgreSQL de plus au pic (Q14).
 
 ## Cache
 

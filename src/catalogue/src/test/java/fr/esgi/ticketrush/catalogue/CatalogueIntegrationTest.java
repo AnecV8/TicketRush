@@ -116,6 +116,13 @@ class CatalogueIntegrationTest {
         mvc.perform(get("/api/catalogue/spectacles")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
 
+        // Recherche par lieu (la salle) et par artiste, sans tenir compte des majuscules.
+        mvc.perform(get("/api/catalogue/spectacles").param("lieu", "accor").param("artiste", "ORCHESTRE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+        mvc.perform(get("/api/catalogue/spectacles").param("artiste", "artiste inconnu"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").doesNotExist());
+        mvc.perform(get("/api/catalogue/spectacles").param("date", "20/12/2026")).andExpect(status().isBadRequest());
+
         // Le relais de la boîte d'envoi publie l'événement, clé = spectacleId, conforme au contrat.
         ConsumerRecord<String, String> message = lireUnMessage(id);
         JsonNode evenement = json.readTree(message.value());
