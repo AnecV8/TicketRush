@@ -56,6 +56,8 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 
 ## Détail des scénarios moteurs
 
+Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés dans le [rapport des tests de charge et de résilience](../rapports/charge-et-resilience.md).
+
 ### Q1 — Zéro survente
 - **Source** : 50 000 acheteurs virtuels (k6)
 - **Stimulus** : demandes de réservation simultanées sur les mêmes places
