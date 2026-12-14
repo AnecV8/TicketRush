@@ -1,18 +1,9 @@
 package fr.esgi.ticketrush.catalogue.application;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 import fr.esgi.ticketrush.catalogue.domaine.Spectacle;
 
-/** Port de persistance des spectacles. La lecture renvoie des résumés : jamais les 5 000 places d'une vente. */
+/** Port du modèle d'écriture (CQRS, ADR 0011) : l'agrégat Spectacle et toutes ses places. On n'y lit pas. */
 public interface Spectacles {
 
     void ajouter(Spectacle spectacle);
-
-    Optional<ResumeSpectacle> resume(UUID id);
-
-    List<ResumeSpectacle> aVenir(Instant maintenant);
 }

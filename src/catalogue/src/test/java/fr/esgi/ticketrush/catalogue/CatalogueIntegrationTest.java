@@ -90,7 +90,7 @@ class CatalogueIntegrationTest {
 
     static String demande(Instant ouverture, Instant debut, int places) {
         return """
-                {"titre": "Concert de clôture", "lieu": "Arena Paris", "debut": "%s", "ouvertureVente": "%s", "devise": "EUR",
+                {"titre": "Concert de clôture", "artiste": "Orchestre de Paris", "salle": "Accor Arena", "lieu": "Paris", "debut": "%s", "ouvertureVente": "%s", "devise": "EUR",
                  "categories": [{"nom": "fosse", "prixCentimes": 4500, "nombrePlaces": %d},
                                 {"nom": "assise", "prixCentimes": 6500, "nombrePlaces": 2}]}
                 """.formatted(debut, ouverture, places);
@@ -105,14 +105,26 @@ class CatalogueIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String id = json.readTree(reponse).get("id").asString();
 
+        // Le modèle de lecture (CQRS) a sa ligne dès la programmation, dans la même transaction.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM spectacle_lecture WHERE id = ?::uuid", Integer.class, id)).isEqualTo(1);
+
         // Lecture publique, sans jeton : catégories résumées, pas les places une par une.
         mvc.perform(get("/api/catalogue/spectacles/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titre").value("Concert de clôture"))
+                .andExpect(jsonPath("$.artiste").value("Orchestre de Paris"))
+                .andExpect(jsonPath("$.salle").value("Accor Arena"))
                 .andExpect(jsonPath("$.categories.length()").value(2))
                 .andExpect(jsonPath("$.categories[?(@.nom == 'fosse')].nombrePlaces").value(3));
         mvc.perform(get("/api/catalogue/spectacles")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+
+        // Recherche par lieu (la salle) et par artiste, sans tenir compte des majuscules.
+        mvc.perform(get("/api/catalogue/spectacles").param("lieu", "accor").param("artiste", "ORCHESTRE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+        mvc.perform(get("/api/catalogue/spectacles").param("artiste", "artiste inconnu"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + id + "')]").doesNotExist());
+        mvc.perform(get("/api/catalogue/spectacles").param("date", "20/12/2026")).andExpect(status().isBadRequest());
 
         // Le relais de la boîte d'envoi publie l'événement, clé = spectacleId, conforme au contrat.
         ConsumerRecord<String, String> message = lireUnMessage(id);
@@ -171,8 +183,8 @@ class CatalogueIntegrationTest {
         String id = programmerUnSpectacle();
         mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
 
-        // Modification directe en base : tant que la fiche est en cache, l'ancien titre est servi.
-        jdbc.update("UPDATE spectacle SET titre = ? WHERE id = ?::uuid", "Titre modifié", id);
+        // Modification directe du modèle de lecture : tant que la fiche est en cache, l'ancien titre est servi.
+        jdbc.update("UPDATE spectacle_lecture SET titre = ? WHERE id = ?::uuid", "Titre modifié", id);
         mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
 
         // La fiche expire au plus 5 s après sa mise en cache (Q14) : la modification devient visible.
@@ -198,7 +210,7 @@ class CatalogueIntegrationTest {
         Instant ouverture = Instant.now().plus(Duration.ofDays(3));
         UUID id;
         try (Scope portee = requete.makeCurrent()) {
-            id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.randomUUID(), "Trace", "Lyon", ouverture.plus(Duration.ofDays(1)),
+            id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.randomUUID(), "Trace", null, null, "Lyon", ouverture.plus(Duration.ofDays(1)),
                     ouverture, "EUR", List.of(new CategorieDePlaces("fosse", 1000, 1))));
         }
         String traceparent = jdbc.queryForObject("SELECT traceparent FROM boite_envoi WHERE cle = ?", String.class, id.toString());

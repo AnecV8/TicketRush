@@ -26,17 +26,21 @@ public final class Spectacle {
     private final UUID id;
     private final UUID organisateurId;
     private final String titre;
+    private final String artiste;
+    private final String salle;
     private final String lieu;
     private final Instant debut;
     private final Instant ouvertureVente;
     private final String devise;
     private final List<Place> places;
 
-    private Spectacle(UUID id, UUID organisateurId, String titre, String lieu, Instant debut, Instant ouvertureVente,
-                      String devise, List<Place> places) {
+    private Spectacle(UUID id, UUID organisateurId, String titre, String artiste, String salle, String lieu, Instant debut,
+                      Instant ouvertureVente, String devise, List<Place> places) {
         this.id = id;
         this.organisateurId = organisateurId;
         this.titre = titre;
+        this.artiste = artiste;
+        this.salle = salle;
         this.lieu = lieu;
         this.debut = debut;
         this.ouvertureVente = ouvertureVente;
@@ -47,12 +51,15 @@ public final class Spectacle {
     /**
      * Programme la vente d'un spectacle. Les places sont créées ici, numérotées dans chaque catégorie
      * (« Fosse 0001 »…), avec un identifiant que la réservation reprendra tel quel.
+     * L'artiste et la salle sont facultatifs ; le lieu est la ville.
      */
-    public static Spectacle programmer(UUID organisateurId, String titre, String lieu, Instant debut,
+    public static Spectacle programmer(UUID organisateurId, String titre, String artiste, String salle, String lieu, Instant debut,
                                        Instant ouvertureVente, String devise, List<CategorieDePlaces> categories,
                                        Instant maintenant, Supplier<UUID> nouvelIdentifiant) {
         exiger(organisateurId != null, "L'organisateur est obligatoire");
         String titreNettoye = texte(titre, "titre");
+        String artisteNettoye = texteFacultatif(artiste, "artiste");
+        String salleNettoyee = texteFacultatif(salle, "salle");
         String lieuNettoye = texte(lieu, "lieu");
         exiger(debut != null && ouvertureVente != null, "Le début du spectacle et l'ouverture de la vente sont obligatoires");
         exiger(ouvertureVente.isAfter(maintenant), "L'ouverture de la vente doit être dans le futur");
@@ -80,18 +87,18 @@ public final class Spectacle {
                         categorie.nom(), categorie.prixCentimes()));
             }
         }
-        return new Spectacle(nouvelIdentifiant.get(), organisateurId, titreNettoye, lieuNettoye, debut, ouvertureVente,
-                devise, places);
+        return new Spectacle(nouvelIdentifiant.get(), organisateurId, titreNettoye, artisteNettoye, salleNettoyee, lieuNettoye,
+                debut, ouvertureVente, devise, places);
     }
 
     /** Recrée un spectacle déjà validé à partir de la base, sans repasser par les règles de programmation. */
-    public static Spectacle reconstituer(UUID id, UUID organisateurId, String titre, String lieu, Instant debut,
-                                         Instant ouvertureVente, String devise, List<Place> places) {
-        return new Spectacle(id, organisateurId, titre, lieu, debut, ouvertureVente, devise, places);
+    public static Spectacle reconstituer(UUID id, UUID organisateurId, String titre, String artiste, String salle, String lieu,
+                                         Instant debut, Instant ouvertureVente, String devise, List<Place> places) {
+        return new Spectacle(id, organisateurId, titre, artiste, salle, lieu, debut, ouvertureVente, devise, places);
     }
 
     public VenteProgrammee venteProgrammee(Instant programmeeLe) {
-        return new VenteProgrammee(id, organisateurId, titre, lieu, debut, ouvertureVente, devise, places, programmeeLe);
+        return new VenteProgrammee(id, organisateurId, titre, artiste, salle, lieu, debut, ouvertureVente, devise, places, programmeeLe);
     }
 
     private static String texte(String valeur, String champ) {
@@ -99,6 +106,11 @@ public final class Spectacle {
         String nettoye = valeur.strip();
         exiger(nettoye.length() <= LONGUEUR_TEXTE_MAX, "Le champ " + champ + " dépasse " + LONGUEUR_TEXTE_MAX + " caractères");
         return nettoye;
+    }
+
+    /** Un champ facultatif vide ou absent est enregistré comme absent (null). */
+    private static String texteFacultatif(String valeur, String champ) {
+        return valeur == null || valeur.isBlank() ? null : texte(valeur, champ);
     }
 
     private static void exiger(boolean condition, String message) {
@@ -110,6 +122,8 @@ public final class Spectacle {
     public UUID id() { return id; }
     public UUID organisateurId() { return organisateurId; }
     public String titre() { return titre; }
+    public String artiste() { return artiste; }
+    public String salle() { return salle; }
     public String lieu() { return lieu; }
     public Instant debut() { return debut; }
     public Instant ouvertureVente() { return ouvertureVente; }
