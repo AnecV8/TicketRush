@@ -86,6 +86,34 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  performance:
+    name: Performance (Q14, catalogue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Nom du réseau Docker utilisé par k6 : ticketrush_default, quel que soit le dossier du checkout.
+      COMPOSE_PROJECT_NAME: ticketrush
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start the gateway, the catalogue and their dependencies
+        run: docker compose up -d --build --wait --wait-timeout 300 passerelle catalogue
+
+      - name: Read the catalogue through the gateway with k6 (Q14 thresholds)
+        run: >
+          docker run --rm --network ticketrush_default
+          -v "$PWD/load-tests:/scripts:ro" -w /scripts
+          -e PASSERELLE=http://passerelle:8080 -e KEYCLOAK=http://keycloak:8080
+          grafana/k6:2.4.0 run q14-catalogue-ci.js
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs passerelle catalogue keycloak
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
+
   java:
     name: Service Java (${{ matrix.service }})
     runs-on: ubuntu-latest

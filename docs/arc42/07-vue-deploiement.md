@@ -80,9 +80,10 @@ La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubunt
 | Documentation                                                                                                  | Liens internes des fichiers Markdown (lychee) et validité du modèle C4 (Structurizr)                                              |
 | Contrats d'événements                                                                                          | Exemples conformes à leur schéma, compatibilité avec les schémas de la branche cible ([section 8](08-concepts-transverses.md))    |
 | Infrastructure                                                                                                 | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
+| Performance (Q14, catalogue)                                                                                   | Passerelle, catalogue et leurs dépendances démarrés ; seuils k6 de Q14 sur la lecture du catalogue ([section 10](10-qualite.md))  |
 | Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`, `analytique`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
-Keycloak et l'observabilité ne sont pas démarrés en CI : les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Or ces quatre services dépendent maintenant de Keycloak dans Docker Compose : le démarrage complet du système n'est vérifié qu'à la main (dette D5).
+Les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Le job « Performance » démarre, lui, le vrai Keycloak, l'observabilité, la passerelle et le catalogue avec Docker Compose, et attend qu'ils soient prêts : seuls la file d'attente et l'analytique ne sont pas encore démarrées en CI (dette D5).
 
 ## 7.5 Cible de production (hypothèse, non déployée)
 
