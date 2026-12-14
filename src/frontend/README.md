@@ -15,7 +15,7 @@ Application React construite avec Vite ([ADR 0003](../../docs/adr/0003-stack-tec
 
   Vite renvoie `/api/**` vers `http://localhost:8080`. Si la passerelle est publiée sur un autre port, le donner dans `TICKETRUSH_PASSERELLE_URL`.
 
-Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identique au nom (dette D12).
+Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identique au nom (dette D12). Leur identifiant (`sub`) est fixé dans le realm : quand le conteneur Keycloak est recréé, les spectacles d'`organisateur1` restent les siens.
 
 ## Ce que fournit la base
 

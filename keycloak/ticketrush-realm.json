@@ -68,6 +68,7 @@
   ],
   "users": [
     {
+      "id": "6f1c2a3e-0b7d-4c1e-9a52-3d8e1f4b7a01",
       "username": "acheteur1",
       "enabled": true,
       "email": "acheteur1@ticketrush.test",
@@ -78,6 +79,7 @@
       "realmRoles": ["acheteur"]
     },
     {
+      "id": "8d4e6b2c-5a1f-4e3b-b7c9-2e6f0a9d1c02",
       "username": "organisateur1",
       "enabled": true,
       "email": "organisateur1@ticketrush.test",
