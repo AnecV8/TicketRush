@@ -20,15 +20,15 @@ workspace "TicketRush" {
         ecouteCatalogue = component "Écoute du catalogue" "Lit VenteProgrammee, écarte les messages illisibles" "Spring Kafka"
         publication = component "Publication des événements" "Publie entrées, doublons et admissions, sur un fil séparé" "Spring Kafka"
       }
-      reservation = container "Réservation et paiement" "Réserve les places, conduit la saga de paiement" "Java, Spring Boot"
+      reservation = container "Réservation et paiement" "Bloque les places dans PostgreSQL (ADR 0013), conduit la saga de paiement et émet les billets (ADR 0014)" "Java, Spring Boot"
       analytique = container "Analytique temps réel" "Agrège les ventes et la file d'attente, pousse le tableau de bord en SSE (ADR 0007)" "Java, Spring Boot"
       postgres = container "PostgreSQL" "Un schéma par service" "PostgreSQL 16" "Base"
-      redis = container "Redis" "File d'attente, blocages temporaires de places et cache du catalogue" "Redis 7" "Base"
+      redis = container "Redis" "File d'attente et cache du catalogue" "Redis 7" "Base"
       redpanda = container "Redpanda" "Bus d'événements, un topic par contexte (ADR 0001)" "Protocole Kafka" "Bus"
       keycloak = container "Keycloak" "Fournisseur d'identité" "Keycloak 26, OIDC" "Plateforme"
       observabilite = container "observabilite" "Traces, métriques et journaux (ADR 0002)" "grafana/otel-lgtm" "Plateforme"
     }
-    paiement = softwareSystem "Prestataire de paiement" "Simulé et instable" "External"
+    paiement = softwareSystem "Prestataire de paiement" "Simulé et instable (src/paiement-simule)" "External"
 
     acheteur -> ticketrush "Rejoint la file, réserve, paie" "HTTPS"
     organisateur -> ticketrush "Consulte le tableau de bord" "HTTPS"
@@ -53,8 +53,7 @@ workspace "TicketRush" {
     fileAttente -> redis "Lit et écrit" "RESP"
     reservation -> postgres "Lit et écrit, outbox" "JDBC"
     analytique -> postgres "Lit et écrit ses agrégats" "JDBC"
-    reservation -> redis "Bloque les places" "RESP"
-    reservation -> paiement "Débite le client" "HTTPS"
+    reservation -> paiement "Débite le client, clé d'idempotence, délai de 2 s et disjoncteur" "HTTPS"
 
     catalogue -> redpanda "Publie catalogue.evenements" "Kafka" "Evenement"
     reservation -> redpanda "Publie reservation.evenements, consomme catalogue.evenements" "Kafka" "Evenement"
