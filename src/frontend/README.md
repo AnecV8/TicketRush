@@ -27,6 +27,16 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 | `src/api/client.js`      | `appelerApi(chemin, { methode, corps, jetonAdmission })` : jeton renouvelé et ajouté, erreurs 401, 403 et 502 |
 | `src/App.jsx`            | En-tête et routes : chaque écran y ajoute la sienne                                                           |
 
+## Écrans
+
+| Route                               | Écran                                                                                                       |
+|-------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `/`                                 | Spectacles à venir, avec un lien vers la file d'attente de chaque vente                                     |
+| `/ventes/{spectacleId}/file`        | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation       |
+| `/ventes/{spectacleId}/reservation` | Réservation (écran de Sihem, à venir)                                                                       |
+
+La page de la file relit la place de l'acheteur d'autant moins souvent que son attente est longue (entre 2 et 30 s), pour limiter les requêtes au pic (Q4). L'écran de réservation récupère le jeton d'admission avec `consulterPlace(spectacleId)` de `src/api/fileAttente.js` : la file le renvoie tant qu'il est valable (10 min), rien n'est gardé dans le navigateur (ADR 0012).
+
 ## Ajouter un écran
 
 1. Créer le composant dans `src/pages/`.
@@ -37,4 +47,4 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 
 ## Tests
 
-`npm test` lance les tests de `appelerApi` (Vitest). Ils tournent aussi dans la construction de l'image et en CI.
+`npm test` lance les tests de `appelerApi` et des calculs de la file d'attente (Vitest). Ils tournent aussi dans la construction de l'image et en CI.
