@@ -101,6 +101,7 @@ Les règles sont versionnées dans [`observabilite/grafana/alertes.yaml`](../../
 - Un service arrêté volontairement reste signalé muet pendant 30 min, la durée sur laquelle la requête cherche son dernier envoi.
 - Toutes les alertes partent par courriel, au déclenchement puis à la résolution, vers une boîte de réception locale ([Mailpit](https://mailpit.axllent.org/), service `courriel`, lue sur `http://localhost:8025`) : ni compte ni réseau, rien ne sort du poste, ce qui permet de montrer l'alerte pendant la soutenance. Le point de contact « Équipe TicketRush » et la politique d'envoi sont à la fin du fichier des alertes. Mesuré le 14/12/2026 sur une copie : catalogue arrêté par `docker kill`, courriel « Service muet » reçu 30 s plus tard ; application web arrêtée, courriel reçu 27 s plus tard.
 - L'application web (nginx) n'envoie aucune métrique : le collecteur l'interroge toutes les 10 s (récepteur `httpcheck`, ajouté dans [`observabilite/otelcol-config.yaml`](../../observabilite/otelcol-config.yaml), copie de la configuration de l'image). L'alerte ne part que si l'application a répondu dans les 10 dernières minutes : au démarrage, Grafana est prêt avant elle, et la sonde échoue sans que rien ne soit en panne.
+- Que faire quand une alerte arrive : [runbook](../runbook.md), une procédure par alerte.
 - Comme pour les tableaux de bord, on modifie le fichier, jamais Grafana, qui refuse de modifier une règle chargée ainsi. Grafana ne relit ce fichier qu'au redémarrage : `docker compose restart observabilite`, qui garde les données.
 
 ## Événements

@@ -14,6 +14,7 @@ docker compose up -d
 - `docs/arc42/` : dossier d'architecture
 - `docs/domaine/` : Event Storming, sous-domaines et carte de contexte
 - `docs/securite/` : modèle de menaces STRIDE
+- `docs/runbook.md` : que faire quand une alerte arrive
 - `docs/post-mortem/` : post-mortems des incidents
 - `src/` : code
 - `contrats/` : schémas des événements échangés par Redpanda
