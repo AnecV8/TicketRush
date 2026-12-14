@@ -105,6 +105,9 @@ class CatalogueIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String id = json.readTree(reponse).get("id").asString();
 
+        // Le modèle de lecture (CQRS) a sa ligne dès la programmation, dans la même transaction.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM spectacle_lecture WHERE id = ?::uuid", Integer.class, id)).isEqualTo(1);
+
         // Lecture publique, sans jeton : catégories résumées, pas les places une par une.
         mvc.perform(get("/api/catalogue/spectacles/" + id))
                 .andExpect(status().isOk())
@@ -180,8 +183,8 @@ class CatalogueIntegrationTest {
         String id = programmerUnSpectacle();
         mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
 
-        // Modification directe en base : tant que la fiche est en cache, l'ancien titre est servi.
-        jdbc.update("UPDATE spectacle SET titre = ? WHERE id = ?::uuid", "Titre modifié", id);
+        // Modification directe du modèle de lecture : tant que la fiche est en cache, l'ancien titre est servi.
+        jdbc.update("UPDATE spectacle_lecture SET titre = ? WHERE id = ?::uuid", "Titre modifié", id);
         mvc.perform(get("/api/catalogue/spectacles/" + id)).andExpect(jsonPath("$.titre").value("Concert de clôture"));
 
         // La fiche expire au plus 5 s après sa mise en cache (Q14) : la modification devient visible.

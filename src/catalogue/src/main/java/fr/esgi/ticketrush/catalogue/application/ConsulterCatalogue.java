@@ -14,23 +14,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ConsulterCatalogue {
 
-    private final Spectacles spectacles;
+    private final VueCatalogue vue;
     private final Clock horloge;
 
-    public ConsulterCatalogue(Spectacles spectacles, Clock horloge) {
-        this.spectacles = spectacles;
+    public ConsulterCatalogue(VueCatalogue vue, Clock horloge) {
+        this.vue = vue;
         this.horloge = horloge;
     }
 
-    /** Lu dans le cache s'il y est (5 s au plus), sinon dans PostgreSQL puis mis en cache (ADR 0011). */
+    /** Lu dans le cache s'il y est (5 s au plus), sinon dans le modèle de lecture puis mis en cache (ADR 0011). */
     @Cacheable("spectacles-a-venir")
     public List<ResumeSpectacle> spectaclesAVenir() {
-        return spectacles.aVenir(horloge.instant());
+        return vue.aVenir(horloge.instant());
     }
 
     /** Un spectacle inconnu n'est pas mis en cache : il sera visible dès sa création. */
     @Cacheable(cacheNames = "spectacle", unless = "#result == null")
     public Optional<ResumeSpectacle> spectacle(UUID id) {
-        return spectacles.resume(id);
+        return vue.resume(id);
     }
 }
