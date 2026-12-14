@@ -1,6 +1,7 @@
 # Alertes de TicketRush, chargées par Grafana au démarrage (section 8, « SLO et budgets d'erreur »).
 # Une alerte par SLO, la consommation rapide du budget d'erreur de la passerelle et un service muet (Q8).
 # Le service en cause est tiré de la route de la passerelle : /api/catalogue/** donne service="catalogue".
+# Les alertes partent par courriel vers Mailpit (http://localhost:8025) : point de contact et politique en fin de fichier.
 # Fichier relu seulement au démarrage du conteneur d'observabilité : docker compose restart observabilite.
 # Les $ s'écrivent tels quels : contrairement aux sources de données, Grafana ne remplace rien dans ce fichier.
 apiVersion: 1
@@ -184,3 +185,93 @@ groups:
           gravite: critique
         annotations:
           summary: "p95 du délai entre une vente et son affichage : {{ humanizeDuration $values.A.Value }} (SLO : moins de 4 s)"
+
+      # L'application web (nginx) n'envoie aucune métrique : le collecteur l'interroge toutes les 10 s (sonde httpcheck).
+      # Arrêtée, elle ne répond plus en 2xx. On ne prévient que si elle a répondu dans les 10 dernières minutes :
+      # au démarrage, Grafana est prêt avant elle, et la sonde échoue sans que rien ne soit en panne.
+      - uid: ticketrush-application-web
+        title: Application web injoignable
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (max(max_over_time(httpcheck_status{http_url="http://frontend:80/", http_status_class="2xx"}[20s])) < bool 1)
+                * (max(max_over_time(httpcheck_status{http_url="http://frontend:80/", http_status_class="2xx"}[10m])) >= bool 1)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          slo: disponibilite
+          gravite: critique
+          service: frontend
+        annotations:
+          summary: "L'application web ne répond plus sur http://frontend:80/ : les acheteurs ne peuvent plus ouvrir le site"
+          description: Vérifier avec docker compose ps frontend, puis docker compose logs frontend.
+
+      # PostgreSQL, Redis et Redpanda n'envoient rien d'eux-mêmes : le collecteur les interroge toutes les 10 s
+      # (récepteurs postgresql et redis, sonde HTTP de Redpanda). On mesure le temps écoulé depuis sa dernière réponse.
+      # Sans cette alerte, PostgreSQL arrêté n'était nommé par aucune alerte (les services restent « healthy »).
+      - uid: ticketrush-infrastructure-muette
+        title: Composant d'infrastructure muet depuis plus de 30 s
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                label_replace(time() - max(max_over_time(timestamp(postgresql_database_count)[30m:10s])), "service", "postgres", "", "")
+                or label_replace(time() - max(max_over_time(timestamp(redis_uptime_seconds_total)[30m:10s])), "service", "redis", "", "")
+                or label_replace(time() - max(max_over_time(timestamp(httpcheck_status{http_url="http://redpanda:9644/v1/status/ready", http_status_class="2xx", http_status_code="200"})[30m:10s])), "service", "redpanda", "", "")
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          slo: disponibilite
+          gravite: critique
+        annotations:
+          summary: "{{ $labels.service }} ne répond plus au collecteur depuis {{ humanizeDuration $values.A.Value }} : arrêté ou injoignable"
+          description: Vérifier avec docker compose ps -a {{ $labels.service }}, puis docker compose logs {{ $labels.service }}. Les services qui en dépendent restent « healthy » mais échouent.
+
+# Point de contact : tous les courriels d'alerte vont à la même adresse, lue dans Mailpit (H7).
+contactPoints:
+  - orgId: 1
+    name: Équipe TicketRush
+    receivers:
+      - uid: ticketrush-courriel
+        type: email
+        settings:
+          addresses: equipe@ticketrush.test
+          singleEmail: true
+
+# Toutes les alertes vers ce point de contact. group_wait court : pour Q8, le courriel doit partir dans la minute.
+policies:
+  - orgId: 1
+    receiver: Équipe TicketRush
+    group_by: ['grafana_folder', 'alertname', 'service']
+    group_wait: 5s
+    group_interval: 1m
+    repeat_interval: 1h

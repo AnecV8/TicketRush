@@ -56,6 +56,8 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 
 ## Détail des scénarios moteurs
 
+Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés dans le [rapport des tests de charge et de résilience](../rapports/charge-et-resilience.md).
+
 ### Q1 — Zéro survente
 - **Source** : 50 000 acheteurs virtuels (k6)
 - **Stimulus** : demandes de réservation simultanées sur les mêmes places
@@ -124,6 +126,7 @@ Priorité notée (Importance pour le métier, Difficulté technique), chacune Ha
 - **Mesure** : position et temps d'attente affichés en moins de 2 s (p95), moins de 1 % d'erreurs serveur, aucun service ne redémarre
 - **Remarque** : une vraie mise en vente attire plusieurs centaines de milliers de personnes. 50 000 est ce qu'un seul poste peut simuler (contrainte T2) ; la file étant sans état dans le service (état dans Redis), on monte en charge en ajoutant des instances.
 - **Résultat mesuré** (12/12/2026, un seul poste partagé, services limités à 512 Mo) : ❌ non atteint. Le poste tient **8 000 arrivées par minute** (p95 de 117 ms, 0 % d'erreur). À 50 000 par minute, la passerelle sature : p95 de 15,4 s, seuls 13 540 acheteurs ont été servis dans la minute : k6 a abandonné les 36 461 autres arrivées (73 %), faute d'acheteurs virtuels libres. Les requêtes envoyées n'ont donné aucune erreur et aucun service n'a redémarré. La file d'attente seule n'est pas le goulot. Détail et méthode : [`load-tests/`](../../load-tests/README.md), [ADR 0008](../adr/0008-technologie-passerelle.md).
+- **Seconde mesure** (14/12/2026, par Mariam, sur un poste plus puissant : 8 processeurs, 8 Go ; services toujours limités à 512 Mo et déjà démarrés) : ❌ toujours non atteint, mais nettement mieux. À 8 000 arrivées par minute (chauffe), p95 de 151 ms et 0 % d'erreur (117 ms sur le premier poste). **40 013 arrivées servies sur 50 000** dans la minute (80 %, contre 27 % sur le premier poste), p95 de 3,91 s pour 2 s visées, 0 % d'erreur ; k6 a abandonné les 9 989 autres arrivées. En fin de test, la file d'attente utilisait 499 Mo sur 512 et la passerelle 486 Mo sur 512. Lecture : avec le même code, le résultat suit la puissance du poste, donc la première mesure mesurait surtout le poste (R1). La mémoire est presque au plafond de 512 Mo (contrainte T2 ; la JVM peut en prendre 75 % pour ses objets, `MaxRAMPercentage=75`) : au-delà, Docker arrêterait le service (Exited 137), sans le relancer. C'est la prochaine piste, à vérifier par une mesure.
 
 ### Q5 — Requête sans jeton valide
 - **Source** : client HTTP sans jeton, avec un jeton expiré ou signé par une autre clé
