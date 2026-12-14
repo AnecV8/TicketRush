@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import fr.esgi.ticketrush.analytique.application.LectureTableaux;
+import fr.esgi.ticketrush.analytique.application.SpectacleSuivi;
 import fr.esgi.ticketrush.analytique.domaine.Tableau;
 
 /** Lecture des agrégats du schéma analytique, pour le tableau de bord. */
@@ -24,6 +25,12 @@ class LectureTableauxJdbc implements LectureTableaux {
     public Optional<UUID> organisateur(UUID spectacleId) {
         return jdbc.query("SELECT organisateur_id FROM spectacle WHERE id = ?",
                 (ligne, numero) -> ligne.getObject(1, UUID.class), spectacleId).stream().findFirst();
+    }
+
+    @Override
+    public List<SpectacleSuivi> spectaclesDe(UUID organisateurId) {
+        return jdbc.query("SELECT id, titre FROM spectacle WHERE organisateur_id = ? ORDER BY titre, id",
+                (ligne, numero) -> new SpectacleSuivi(ligne.getObject(1, UUID.class), ligne.getString(2)), organisateurId);
     }
 
     @Override

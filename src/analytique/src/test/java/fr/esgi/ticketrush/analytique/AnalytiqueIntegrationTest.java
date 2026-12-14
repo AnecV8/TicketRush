@@ -3,6 +3,7 @@ package fr.esgi.ticketrush.analytique;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
@@ -146,6 +147,25 @@ class AnalytiqueIntegrationTest {
     static RequestPostProcessor compte(UUID sub, String role) {
         return jwt().jwt(j -> j.subject(sub.toString()).expiresAt(Instant.now().plusSeconds(300)))
                 .authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    @Test
+    void un_organisateur_ne_liste_que_ses_spectacles() throws Exception {
+        UUID organisateurId = UUID.randomUUID();
+        UUID sien = UUID.randomUUID();
+        UUID autre = UUID.randomUUID();
+        publier("catalogue.evenements", sien.toString(), venteProgrammee(sien, organisateurId));
+        publier("catalogue.evenements", autre.toString(), venteProgrammee(autre, UUID.randomUUID()));
+        attendre(() -> jdbc.queryForObject("SELECT count(*) FROM spectacle WHERE id IN (?, ?)", Long.class, sien, autre),
+                n -> n == 2);
+
+        mvc.perform(get("/api/analytique/spectacles").with(compte(organisateurId, "organisateur")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].spectacleId").value(sien.toString()))
+                .andExpect(jsonPath("$[0].titre").value("Concert de clôture"));
+        mvc.perform(get("/api/analytique/spectacles").with(compte(organisateurId, "acheteur"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/analytique/spectacles")).andExpect(status().isUnauthorized());
     }
 
     @Test
