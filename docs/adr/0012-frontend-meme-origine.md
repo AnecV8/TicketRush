@@ -15,12 +15,12 @@ Les appels à l'API portent le jeton d'accès, et ceux de la réservation le jet
 L'application appelle l'API **par sa propre origine** : elle renvoie elle-même `/api/**` vers la passerelle, par le proxy de Vite en développement et par nginx dans son conteneur. La passerelle n'ouvre pas CORS. La connexion se fait avec la bibliothèque `keycloak-js` (PKCE), et les jetons restent **en mémoire**, renouvelés avant chaque appel s'ils expirent dans moins de 30 s.
 
 ## Alternatives écartées
-- **CORS sur la passerelle** : une règle de sécurité de plus à tenir dans la passerelle, et une requête `OPTIONS` de vérification avant chaque appel avec jeton, soit jusqu'à deux fois plus de requêtes au pic (Q4).
+- **CORS sur la passerelle** : une règle de sécurité de plus à tenir dans la passerelle, et une requête `OPTIONS` de vérification à la première consultation de chaque adresse (le navigateur garde ensuite la réponse en cache, `Access-Control-Max-Age`). C'est une configuration à maintenir sans rien gagner, puisque l'application peut tout servir par une seule origine.
 - **Application servie par la passerelle** : la passerelle, déjà le goulot du pic (Q4, [ADR 0008](0008-technologie-passerelle.md)), servirait aussi les fichiers statiques, et chaque modification de l'interface redéploierait le point d'entrée de l'API.
 - **Jetons dans le `localStorage`** : ils survivent au rechargement de la page, mais un script injecté (XSS) peut les lire et les envoyer ailleurs.
 
 ## Conséquences
-- **+** Aucune règle CORS ni requête `OPTIONS` : le navigateur ne voit qu'une origine pour l'application et l'API (Q4, Q5).
+- **+** Aucune règle CORS ni requête `OPTIONS` : le navigateur ne voit qu'une origine pour l'application et l'API (Q5).
 - **+** La passerelle reste le seul point d'entrée de l'API et la seule à vérifier les jetons ; l'application ne fait que les transporter. Masquer un écran selon le rôle n'est qu'un confort d'affichage (Q5).
 - **+** nginx ne met pas le flux SSE en mémoire tampon (`proxy_buffering off`) : le tableau de bord reçoit chaque vente dès son envoi.
 - **+** Le conteneur `frontend` se lance avec les autres services, en une commande (Q11).
