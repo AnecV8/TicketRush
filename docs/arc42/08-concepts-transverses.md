@@ -80,7 +80,8 @@ sum(increase(ticketrush_analytique_vente_delai_seconds_bucket{job="analytique", 
 - Le budget restant est `1 - (1 - indicateur) / (1 - objectif)` : à 0, l'heure a connu autant d'échecs que l'objectif en permet.
 - Le taux de consommation est la part d'échecs divisée par le budget : à 1, le budget est épuisé juste à la fin de l'heure ; à 10, en 6 minutes.
 - Les seuils propres à la file d'attente (Q4 : 2 s) et au catalogue (Q14 : 300 ms) ne tombent pas sur un seau de l'histogramme HTTP (…, 0,25, 0,5, 1, 2,5 s) : on lit leur p95 sur le panneau « Latence p95, par service », et ils restent vérifiés par les seuils k6 du test de charge.
-- Quand le budget d'une mise en vente est épuisé : on ne fusionne plus que des corrections jusqu'à ce qu'il se reconstitue, l'incident fait l'objet d'un post-mortem et sa cause passe en tête du travail suivant.
+- La passerelle ne mesure une requête qu'à partir du moment où un de ses fils la prend en charge : quand tous ses fils sont occupés, l'attente des requêtes suivantes n'est comptée nulle part. Au rejeu de la panne de Q8, la passerelle comptait 97,0 % de requêtes servies en moins de 1 s, le client 94,3 % ([post-mortem](../post-mortem/2026-12-13-panne-catalogue.md)). La latence vue par le client reste mesurée par les seuils k6.
+- Quand le budget d'une mise en vente est épuisé : on ne fusionne plus que des corrections jusqu'à ce qu'il se reconstitue, l'incident fait l'objet d'un [post-mortem](../post-mortem/README.md) et sa cause passe en tête du travail suivant.
 
 ### Alertes
 
@@ -95,7 +96,7 @@ Les règles sont versionnées dans [`observabilite/grafana/alertes.yaml`](../../
 | Délai p95 de l'analytique au-dessus de 4 s          | p95 sur 1 min au-dessus de 4 s, pendant 30 s                                 | Fraîcheur      | Délai entre une vente et son affichage, p95 |
 
 - Chaque alerte nomme le service en cause dans son label `service` : la route de la passerelle (`/api/catalogue/**` donne `catalogue`), ou le `service.name` du service muet. Elle apparaît aussi en annotation sur son panneau du tableau de bord « TicketRush — vente en direct ».
-- « Service muet » existe pour Q8 : quand un service s'arrête, la passerelle attend environ 50 s avant de répondre 502, et l'alerte sur les 5xx n'arrive qu'au bout de 55 à 77 s. Le silence du service, lui, se voit en 25 s ([mesure de Q8](10-qualite.md#q8--diagnostic-dune-panne)).
+- « Service muet » existe pour Q8 : quand un service s'arrête, la passerelle attend environ 50 s avant de répondre 502, et l'alerte sur les 5xx n'arrive qu'au bout de 55 à 77 s. Le silence du service, lui, se voit en 25 s ([mesure de Q8](10-qualite.md#q8--diagnostic-dune-panne)). Le [post-mortem](../post-mortem/2026-12-13-panne-catalogue.md) explique cette attente et sa correction.
 - Un service arrêté volontairement reste signalé muet pendant 30 min, la durée sur laquelle la requête cherche son dernier envoi.
 - Aucun point de contact n'est configuré : les alertes se lisent dans Grafana. Envoyer un e-mail ou un message demanderait un compte et le réseau pendant la soutenance ([ADR 0002](../adr/0002-stack-observabilite.md)).
 - Comme pour les tableaux de bord, on modifie le fichier, jamais Grafana, qui refuse de modifier une règle chargée ainsi. Grafana ne relit ce fichier qu'au redémarrage : `docker compose restart observabilite`, qui garde les données.
