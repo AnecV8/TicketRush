@@ -135,6 +135,20 @@ services:
       observabilite:
         condition: service_started
 
+  # Application web (ADR 0003, ADR 0012). Port 5173 : celui attendu par le client Keycloak « ticketrush-web ».
+  frontend:
+    build: ./src/frontend
+    ports: ["5173:80"]
+    mem_limit: 64m
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1" ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      passerelle:
+        condition: service_started
+
   gabarit:
     build: ./src/gabarit-service
     profiles: [gabarit]
