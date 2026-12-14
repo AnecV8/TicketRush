@@ -14,12 +14,14 @@ Exemple de programmation :
 
 ```json
 {
-  "titre": "Concert de clôture", "lieu": "Arena Paris",
+  "titre": "Concert de clôture", "artiste": "Orchestre de Paris", "salle": "Accor Arena", "lieu": "Paris",
   "debut": "2026-12-20T19:00:00Z", "ouvertureVente": "2026-11-24T18:00:00Z", "devise": "EUR",
   "categories": [ { "nom": "fosse", "prixCentimes": 4500, "nombrePlaces": 3000 },
                   { "nom": "assise", "prixCentimes": 6500, "nombrePlaces": 2000 } ]
 }
 ```
+
+`artiste` et `salle` sont facultatifs ; `lieu` est la ville. Le plan de salle, ce sont les catégories : nom, prix et nombre de places.
 
 Règles : l'ouverture de la vente est dans le futur et avant le début du spectacle, 5 000 places au plus, noms de catégorie en minuscules et sans doublon.
 

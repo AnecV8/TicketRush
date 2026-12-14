@@ -34,7 +34,7 @@ public class ProgrammerSpectacle {
     @CacheEvict(cacheNames = "spectacles-a-venir", allEntries = true)
     public UUID executer(Demande demande) {
         Instant maintenant = horloge.instant();
-        Spectacle spectacle = Spectacle.programmer(demande.organisateurId(), demande.titre(), demande.lieu(),
+        Spectacle spectacle = Spectacle.programmer(demande.organisateurId(), demande.titre(), demande.artiste(), demande.salle(), demande.lieu(),
                 demande.debut(), demande.ouvertureVente(), demande.devise(), demande.categories(), maintenant,
                 UUID::randomUUID);
         spectacles.ajouter(spectacle);
@@ -42,7 +42,7 @@ public class ProgrammerSpectacle {
         return spectacle.id();
     }
 
-    public record Demande(UUID organisateurId, String titre, String lieu, Instant debut, Instant ouvertureVente,
+    public record Demande(UUID organisateurId, String titre, String artiste, String salle, String lieu, Instant debut, Instant ouvertureVente,
                           String devise, List<CategorieDePlaces> categories) {
     }
 }
