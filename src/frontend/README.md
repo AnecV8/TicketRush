@@ -15,7 +15,7 @@ Application React construite avec Vite ([ADR 0003](../../docs/adr/0003-stack-tec
 
   Vite renvoie `/api/**` vers `http://localhost:8080`. Si la passerelle est publiée sur un autre port, le donner dans `TICKETRUSH_PASSERELLE_URL`.
 
-Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identique au nom (dette D12).
+Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identique au nom (dette D12). Leur identifiant (`sub`) est fixé dans le realm : quand le conteneur Keycloak est recréé, les spectacles d'`organisateur1` restent les siens.
 
 ## Ce que fournit la base
 
@@ -35,7 +35,7 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 | `/spectacles/{spectacleId}`              | Fiche d'un spectacle : artiste, salle, date, plan de salle (catégories, prix, places), lien vers la file d'attente |
 | `/ventes/{spectacleId}/file`             | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation              |
 | `/ventes/{spectacleId}/reservation`      | Réservation (écran de Sihem, à venir)                                                                              |
-| `/organisateur`                          | Spectacles, pour choisir la vente à suivre (rôle `organisateur`)                                                   |
+| `/organisateur`                          | Mes ventes (rôle `organisateur`) : ses spectacles seulement, lus dans l'analytique                                 |
 | `/organisateur/spectacles/{spectacleId}` | Tableau de bord en direct (rôle `organisateur`) : ventes, catégories, file d'attente, dernières minutes (ADR 0007) |
 
 La page de la file relit la place de l'acheteur d'autant moins souvent que son attente est longue (entre 2 et 30 s), pour limiter les requêtes au pic (Q4). L'écran de réservation récupère le jeton d'admission avec `consulterPlace(spectacleId)` de `src/api/fileAttente.js` : la file le renvoie tant qu'il est valable (10 min), rien n'est gardé dans le navigateur (ADR 0012).

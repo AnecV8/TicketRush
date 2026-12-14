@@ -15,6 +15,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import fr.esgi.ticketrush.analytique.application.ConsulterTableau;
 import fr.esgi.ticketrush.analytique.application.LectureTableaux;
+import fr.esgi.ticketrush.analytique.application.SpectacleSuivi;
 import fr.esgi.ticketrush.analytique.domaine.Tableau;
 
 /** La diffusion relit les agrégats chaque seconde mais n'envoie un tableau que s'il a changé (ADR 0007, §4). */
@@ -39,6 +40,11 @@ class DiffusionTableauxTest {
         @Override
         public Optional<UUID> organisateur(UUID spectacleId) {
             return Optional.empty();
+        }
+
+        @Override
+        public List<SpectacleSuivi> spectaclesDe(UUID organisateurId) {
+            return List.of();
         }
 
         @Override
