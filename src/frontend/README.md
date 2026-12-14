@@ -29,13 +29,17 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 
 ## Écrans
 
-| Route                               | Écran                                                                                                       |
-|-------------------------------------|-------------------------------------------------------------------------------------------------------------|
-| `/`                                 | Spectacles à venir, avec un lien vers la file d'attente de chaque vente                                     |
-| `/ventes/{spectacleId}/file`        | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation       |
-| `/ventes/{spectacleId}/reservation` | Réservation (écran de Sihem, à venir)                                                                       |
+| Route                                    | Écran                                                                                                              |
+|------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `/`                                      | Spectacles à venir, avec un lien vers la file d'attente de chaque vente                                            |
+| `/ventes/{spectacleId}/file`             | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation              |
+| `/ventes/{spectacleId}/reservation`      | Réservation (écran de Sihem, à venir)                                                                              |
+| `/organisateur`                          | Spectacles, pour choisir la vente à suivre (rôle `organisateur`)                                                   |
+| `/organisateur/spectacles/{spectacleId}` | Tableau de bord en direct (rôle `organisateur`) : ventes, catégories, file d'attente, dernières minutes (ADR 0007) |
 
 La page de la file relit la place de l'acheteur d'autant moins souvent que son attente est longue (entre 2 et 30 s), pour limiter les requêtes au pic (Q4). L'écran de réservation récupère le jeton d'admission avec `consulterPlace(spectacleId)` de `src/api/fileAttente.js` : la file le renvoie tant qu'il est valable (10 min), rien n'est gardé dans le navigateur (ADR 0012).
+
+Le tableau de bord lit le flux SSE de l'analytique avec `lireFlux` (`src/api/flux.js`) : `EventSource` ne peut pas envoyer l'en-tête `Authorization`, la réponse de `fetch` est donc lue au fil de l'eau. L'analytique ferme le flux à l'expiration du jeton ; l'écran le rouvre avec un jeton renouvelé, et réessaie toutes les 3 s si l'analytique ou la passerelle ne répond pas.
 
 ## Ajouter un écran
 
@@ -47,4 +51,4 @@ La page de la file relit la place de l'acheteur d'autant moins souvent que son a
 
 ## Tests
 
-`npm test` lance les tests de `appelerApi` et des calculs de la file d'attente (Vitest). Ils tournent aussi dans la construction de l'image et en CI.
+`npm test` lance les tests de `appelerApi`, des calculs de la file d'attente et de la lecture du flux SSE (Vitest). Ils tournent aussi dans la construction de l'image et en CI.

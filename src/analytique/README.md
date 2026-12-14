@@ -20,6 +20,8 @@ Les autres types sont ignorés (lecteur tolérant). Des événements de la file,
 
 Chaque événement contient le titre, les totaux (places et montant en centimes), les ventes par catégorie et par minute, et la file d'attente : entrées, entrées en double, admissions, acheteurs en attente (entrées moins admissions) et détail par minute. La file ne publie ni les abandons ni, pendant une panne de Redpanda, les événements qu'elle n'a pas pu envoyer : ses chiffres sont des minimums (ADR 0007). Chaque seconde, le service relit les agrégats des spectacles suivis et n'envoie un événement que s'ils ont changé. Le flux se ferme à l'expiration du jeton d'accès (`exp`) : le frontend le rouvre avec le jeton renouvelé. Le jeton part dans l'en-tête `Authorization`, donc le navigateur lit le flux avec `fetch` et non `EventSource` (ADR 0007, §4).
 
+L'application web l'affiche sur `/organisateur/spectacles/{spectacleId}` ([application web](../frontend/README.md#écrans)).
+
 ```powershell
 curl.exe -N -H "Authorization: Bearer $jeton" http://localhost:8080/api/analytique/spectacles/<id>/flux
 ```
