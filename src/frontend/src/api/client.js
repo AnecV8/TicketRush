@@ -17,7 +17,7 @@ const MESSAGES = {
 // Tous les appels passent par /api/** : la passerelle est le seul point d'entrée (ADR 0004).
 // kc et envoyer sont remplaçables pour les tests.
 export function creerClientApi(kc, envoyer) {
-  return async function appelerApi(chemin, { methode = 'GET', corps, jetonAdmission } = {}) {
+  return async function appelerApi(chemin, { methode = 'GET', corps, jetonAdmission, cleIdempotence } = {}) {
     const entetes = { Accept: 'application/json' };
     if (kc.authenticated) {
       // Le jeton d'accès ne dure que 5 min (ADR 0006) : on le renouvelle s'il expire dans moins de 30 s.
@@ -31,6 +31,10 @@ export function creerClientApi(kc, envoyer) {
     }
     if (jetonAdmission) {
       entetes['Jeton-Admission'] = jetonAdmission;
+    }
+    if (cleIdempotence) {
+      // Rejouer la même demande ne crée rien de plus (réservation, ADR 0014).
+      entetes['Idempotency-Key'] = cleIdempotence;
     }
     if (corps !== undefined) {
       entetes['Content-Type'] = 'application/json';
