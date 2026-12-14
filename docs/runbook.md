@@ -79,23 +79,7 @@ Un service arrêté volontairement reste signalé muet pendant 30 min ([section 
    La trace en erreur la plus récente montre l'appel qui échoue et son exception. Catalogue arrêté, les traces `GET /api/catalogue/**` de la passerelle durent 2 s : c'est le délai de connexion ; l'exception est une erreur de connexion vers `catalogue`. Le service est arrêté : suivre « Service muet ».
 3. Si le service tourne, ses journaux (`docker compose logs --tail 50 <service>`) donnent la cause.
 
-**Cas connu : PostgreSQL arrêté.** Mesuré sur la copie le 14/12/2026 :
-
-- les requêtes du catalogue n'aboutissent plus, mais les conteneurs du catalogue et de l'analytique restent `healthy` ;
-- l'alerte 5xx du catalogue est arrivée 73 s après l'arrêt, et aucune alerte ne nomme `postgres` ;
-- les journaux du catalogue répètent des erreurs qui commencent par `postgres`.
-
-Vérifier avec `docker compose ps -a postgres`, puis :
-
-```powershell
-docker compose start postgres
-```
-
-```powershell
-docker compose up -d --wait
-```
-
-Sur la copie, tout était de nouveau prêt 7 s plus tard. Ce cas dépasse l'objectif de Q8 : c'est une limite connue des alertes actuelles.
+Si PostgreSQL, Redis ou Redpanda est arrêté, les services qui en dépendent restent `healthy` mais leurs requêtes échouent : l'alerte « Composant d'infrastructure muet » nomme alors le composant, suivre sa procédure.
 
 ### Budget d'erreur de la passerelle consommé trop vite
 
@@ -138,6 +122,32 @@ Sur la copie, tout était de nouveau prêt 7 s plus tard. Ce cas dépasse l'obje
 3. `docker compose ps -a analytique` et ses journaux.
 
 **Corriger** : si l'analytique était arrêtée, la relancer (`docker compose up -d --wait analytique`). Elle reprend là où elle s'était arrêtée et rattrape son retard (Q9) : le `LAG` doit redescendre à 0. Un événement illisible ne bloque rien : il est rangé dans la table `evenement_rejete` et compté dans « Événements écartés ».
+
+### Composant d'infrastructure muet depuis plus de 30 s
+
+**Ce que ça veut dire** : PostgreSQL, Redis ou Redpanda (label `service`) n'a pas répondu au collecteur depuis 30 s. Les services qui en dépendent restent `healthy`, mais leurs requêtes échouent : des alertes sur les 5xx peuvent suivre, elles en sont la conséquence.
+
+**Vérifier** :
+
+```powershell
+docker compose ps -a postgres
+```
+
+Le composant est `Exited`, ou absent de `docker compose ps`. Ses journaux : `docker compose logs --tail 50 postgres`.
+
+**Corriger** : le redémarrer, puis attendre que tous les services soient prêts.
+
+```powershell
+docker compose start postgres
+```
+
+```powershell
+docker compose up -d --wait
+```
+
+Remplacer `postgres` par `redis` ou `redpanda` selon le composant nommé. Mesuré le 14/12/2026 sur une copie : prêt en 7 s pour PostgreSQL et Redis, 12 s pour Redpanda.
+
+**Confirmer** : le courriel « [RESOLVED] » arrive environ 1 min après le redémarrage. Redpanda redémarré, les services reprennent leur lecture là où ils l'avaient laissée ; l'analytique rattrape son retard (Q9).
 
 ### Application web injoignable
 

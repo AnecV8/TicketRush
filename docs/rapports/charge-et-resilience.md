@@ -16,19 +16,19 @@ Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](.
 
 ## Synthèse
 
-| Scénario | Type       | Mesure attendue                                                 | Résultat                                                         | État |
-|----------|------------|-----------------------------------------------------------------|------------------------------------------------------------------|------|
-| Q4       | Charge     | 50 000 arrivées en 1 min : p95 < 2 s, < 1 % d'erreurs           | 40 013 servies sur 50 000, p95 de 3,91 s, 0 % d'erreur (14/12)   | ❌    |
-| Q6       | Charge     | Vente affichée en moins de 5 s (p95)                            | p95 de 0,85 s sur 12 000 ventes en 1 min                         | ✅    |
-| Q12      | Charge     | 0 inversion entre arrivée et admission                          | 0 inversion sur 6 000 arrivées en 1 min                          | ✅    |
-| Q13      | Sécurité   | 1 000 sessions ramenées à 1 ; 100 % des jetons invalides refusés | 1 001 sessions ramenées à 1 ; 1 200 jetons refusés sur 1 200     | ✅    |
-| Q14      | Charge     | Lecture du catalogue : p95 < 300 ms                             | Vérifié en CI à 50 lectures par seconde (régression seulement)   | ✅    |
-| Q8       | Résilience | Service en cause nommé en moins de 1 min                        | Catalogue tué : nommé à 43 s, courriel à 30 s                    | ✅    |
-| Q9       | Résilience | Retard rattrapé, compteurs exacts, aucun doublon                | Retard de 2 400 messages revenu à 0 en moins de 1 min, agrégats exacts | ✅    |
-| Q1       | Cohérence  | 0 place vendue deux fois, 50 000 acheteurs, 5 000 places        | À mesurer (réservation)                                          | —    |
-| Q2       | Charge     | Réservation : p95 < 1 s                                         | À mesurer (réservation)                                          | —    |
-| Q3       | Résilience | Prestataire de paiement en panne : 0 place perdue ni vendue deux fois | À mesurer (paiement)                                       | —    |
-| Q7       | Résilience | Instance de réservation arrêtée : reprise en moins de 30 s      | À mesurer (réservation)                                          | —    |
+| Scénario | Type       | Mesure attendue                                                       | Résultat                                                               | État |
+|----------|------------|-----------------------------------------------------------------------|------------------------------------------------------------------------|------|
+| Q4       | Charge     | 50 000 arrivées en 1 min : p95 < 2 s, < 1 % d'erreurs                 | 40 013 servies sur 50 000, p95 de 3,91 s, 0 % d'erreur (14/12)         | ❌    |
+| Q6       | Charge     | Vente affichée en moins de 5 s (p95)                                  | p95 de 0,85 s sur 12 000 ventes en 1 min                               | ✅    |
+| Q12      | Charge     | 0 inversion entre arrivée et admission                                | 0 inversion sur 6 000 arrivées en 1 min                                | ✅    |
+| Q13      | Sécurité   | 1 000 sessions ramenées à 1 ; 100 % des jetons invalides refusés      | 1 001 sessions ramenées à 1 ; 1 200 jetons refusés sur 1 200           | ✅    |
+| Q14      | Charge     | Lecture du catalogue : p95 < 300 ms                                   | Vérifié en CI à 50 lectures par seconde (régression seulement)         | ✅    |
+| Q8       | Résilience | Service en cause nommé en moins de 1 min                              | Catalogue tué : nommé à 43 s ; PostgreSQL, Redis, Redpanda : 31 à 46 s | ✅    |
+| Q9       | Résilience | Retard rattrapé, compteurs exacts, aucun doublon                      | Retard de 2 400 messages revenu à 0 en moins de 1 min, agrégats exacts | ✅    |
+| Q1       | Cohérence  | 0 place vendue deux fois, 50 000 acheteurs, 5 000 places              | À mesurer (réservation)                                                | —    |
+| Q2       | Charge     | Réservation : p95 < 1 s                                               | À mesurer (réservation)                                                | —    |
+| Q3       | Résilience | Prestataire de paiement en panne : 0 place perdue ni vendue deux fois | À mesurer (paiement)                                                   | —    |
+| Q7       | Résilience | Instance de réservation arrêtée : reprise en moins de 30 s            | À mesurer (réservation)                                                | —    |
 
 ## Tests de charge
 
@@ -98,19 +98,30 @@ Pendant 2 min 30 s, 10 000 nouvelles ventes et 2 000 doublons (même `id`) publi
 
 Source : [section 10, Q9](../arc42/10-qualite.md#q9--rattrapage-de-lanalytique).
 
-### PostgreSQL arrêté pendant la lecture du catalogue
+### PostgreSQL, Redis et Redpanda arrêtés
 
-Mesuré le 14/12 en écrivant le runbook : les lectures du catalogue n'aboutissent plus, mais les conteneurs du catalogue et de l'analytique restent `healthy`. L'alerte sur les 5xx du catalogue arrive **73 s** après l'arrêt, et aucune alerte ne nomme `postgres` : ce cas dépasse l'objectif de Q8. Reprise : `docker compose start postgres`, tout est prêt 7 s plus tard. C'est une limite connue des alertes actuelles ([runbook](../runbook.md#erreurs-serveur-au-dessus-du-slo-par-service)).
+Première mesure (14/12, en écrivant le runbook) : PostgreSQL arrêté, les lectures du catalogue n'aboutissent plus, mais les conteneurs du catalogue et de l'analytique restent `healthy`. L'alerte sur les 5xx du catalogue arrive **73 s** après l'arrêt, et aucune alerte ne nomme `postgres` : l'objectif de Q8 est manqué.
+
+Après l'ajout de l'alerte « Composant d'infrastructure muet » ([section 8](../arc42/08-concepts-transverses.md#alertes)), chaque composant arrêté par `docker compose stop` :
+
+| Composant  | Courriel qui le nomme | Prêt après redémarrage | Courriel « [RESOLVED] » |
+|------------|-----------------------|------------------------|-------------------------|
+| PostgreSQL | 46 s                  | 7 s                    | 64 s après              |
+| Redis      | 36 s                  | 7 s                    | 58 s après              |
+| Redpanda   | 31 s                  | 12 s                   | 59 s après              |
+
+Un démarrage à froid de toute la pile n'envoie aucun courriel. Procédure : [runbook](../runbook.md#composant-dinfrastructure-muet-depuis-plus-de-30-s).
 
 ## Défauts trouvés par les tests
 
-| Test                    | Défaut                                                                                                   | Correction                                                                 |
-|-------------------------|----------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| Q4, 3 000 arrivées/min  | Passerelle lente avec les threads virtuels : p95 de 4,7 s, processeur presque au repos                   | Pool de threads classique de Tomcat : p95 de 33 ms ([ADR 0008](../adr/0008-technologie-passerelle.md)) |
-| Q12, premier essai      | 358 comptes admis deux fois : deux tours d'admission se chevauchaient                                    | Verrou tenu pendant tout le tour ([ADR 0010](../adr/0010-file-attente.md)) |
-| Q6, premier essai       | Seaux de l'histogramme trop larges : 4,75 s lus quel que soit le délai                                   | Seaux resserrés autour de 4 s                                              |
-| Q8, 13/12               | Un service arrêté bloquait toute la passerelle, file d'attente comprise                                  | Délai de connexion de 2 s ([PR #46](https://github.com/AnecV8/TicketRush/pull/46), [post-mortem](../post-mortem/2026-12-13-panne-catalogue.md)) |
-| Q4, 14/12, au démarrage | La file d'attente ne lisait qu'1 partition sur 3 de `catalogue.evenements` pendant 5 min : environ 2 ventes sur 3 ignorées | Topics créés avec leurs 3 partitions avant les services ([PR #68](https://github.com/AnecV8/TicketRush/pull/68)) |
+| Test                       | Défaut                                                                                                                     | Correction                                                                                                                                      |
+|----------------------------|----------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| Q4, 3 000 arrivées/min     | Passerelle lente avec les threads virtuels : p95 de 4,7 s, processeur presque au repos                                     | Pool de threads classique de Tomcat : p95 de 33 ms ([ADR 0008](../adr/0008-technologie-passerelle.md))                                          |
+| Q12, premier essai         | 358 comptes admis deux fois : deux tours d'admission se chevauchaient                                                      | Verrou tenu pendant tout le tour ([ADR 0010](../adr/0010-file-attente.md))                                                                      |
+| Q6, premier essai          | Seaux de l'histogramme trop larges : 4,75 s lus quel que soit le délai                                                     | Seaux resserrés autour de 4 s                                                                                                                   |
+| Q8, 13/12                  | Un service arrêté bloquait toute la passerelle, file d'attente comprise                                                    | Délai de connexion de 2 s ([PR #46](https://github.com/AnecV8/TicketRush/pull/46), [post-mortem](../post-mortem/2026-12-13-panne-catalogue.md)) |
+| Q4, 14/12, au démarrage    | La file d'attente ne lisait qu'1 partition sur 3 de `catalogue.evenements` pendant 5 min : environ 2 ventes sur 3 ignorées | Topics créés avec leurs 3 partitions avant les services ([PR #68](https://github.com/AnecV8/TicketRush/pull/68))                                |
+| Panne de PostgreSQL, 14/12 | Composant arrêté nommé par aucune alerte ; 5xx du catalogue signalées après 73 s seulement                                 | Alerte « Composant d'infrastructure muet » sur PostgreSQL, Redis et Redpanda : courriel en 31 à 46 s                                            |
 
 ## À mesurer (réservation et paiement)
 
