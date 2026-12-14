@@ -87,18 +87,21 @@ sum(increase(ticketrush_analytique_vente_delai_seconds_bucket{job="analytique", 
 
 Les règles sont versionnées dans [`observabilite/grafana/alertes.yaml`](../../observabilite/grafana/alertes.yaml) et chargées au démarrage dans le dossier « TicketRush » de Grafana (Alerting, Alert rules), comme les tableaux de bord. Grafana les évalue toutes les 10 s.
 
-| Alerte                                              | Se déclenche quand                                                           | SLO            | Panneau qui l'affiche                       |
-|-----------------------------------------------------|------------------------------------------------------------------------------|----------------|---------------------------------------------|
-| Service muet depuis plus de 30 s                    | Un service n'a envoyé aucune métrique depuis 30 s (trois envois manqués)     | Disponibilité  | Requêtes par seconde, par service           |
-| Erreurs serveur au-dessus du SLO, par service       | Plus de 1 % de 5xx sur 1 min pour une route de la passerelle, pendant 20 s   | Disponibilité  | Erreurs serveur (5xx), par service          |
-| Budget d'erreur de la passerelle consommé trop vite | Taux de consommation supérieur à 10, sur 5 min et sur 1 min                  | Disponibilité  | Erreurs serveur (passerelle)                |
-| Latence p95 de la passerelle au-dessus de 1 s       | p95 sur 5 min au-dessus de 1 s pour une route, pendant 1 min                 | Latence        | Latence p95, par service                    |
-| Délai p95 de l'analytique au-dessus de 4 s          | p95 sur 1 min au-dessus de 4 s, pendant 30 s                                 | Fraîcheur      | Délai entre une vente et son affichage, p95 |
+| Alerte                                              | Se déclenche quand                                                                      | SLO           | Panneau qui l'affiche                       |
+|-----------------------------------------------------|-----------------------------------------------------------------------------------------|---------------|---------------------------------------------|
+| Service muet depuis plus de 30 s                    | Un service n'a envoyé aucune métrique depuis 30 s (trois envois manqués)                | Disponibilité | Requêtes par seconde, par service           |
+| Erreurs serveur au-dessus du SLO, par service       | Plus de 1 % de 5xx sur 1 min pour une route de la passerelle, pendant 20 s              | Disponibilité | Erreurs serveur (5xx), par service          |
+| Budget d'erreur de la passerelle consommé trop vite | Taux de consommation supérieur à 10, sur 5 min et sur 1 min                             | Disponibilité | Erreurs serveur (passerelle)                |
+| Latence p95 de la passerelle au-dessus de 1 s       | p95 sur 5 min au-dessus de 1 s pour une route, pendant 1 min                            | Latence       | Latence p95, par service                    |
+| Délai p95 de l'analytique au-dessus de 4 s          | p95 sur 1 min au-dessus de 4 s, pendant 30 s                                            | Fraîcheur     | Délai entre une vente et son affichage, p95 |
+| Application web injoignable                         | L'application web a répondu dans les 10 dernières minutes, mais plus en 2xx depuis 20 s | Disponibilité | — (alerte seule)                            |
 
 - Chaque alerte nomme le service en cause dans son label `service` : la route de la passerelle (`/api/catalogue/**` donne `catalogue`), ou le `service.name` du service muet. Elle apparaît aussi en annotation sur son panneau du tableau de bord « TicketRush — vente en direct ».
 - « Service muet » existe pour Q8 : il nomme un service arrêté même quand aucune requête ne lui parvient. Avant le délai de connexion de 2 s de la passerelle, un appel à un service arrêté attendait environ 50 s sa 502, et l'alerte sur les 5xx n'arrivait qu'au bout de 55 à 77 s. Depuis, les deux alertes nomment le service en moins d'une minute : « Service muet » à 43 s, 5xx à 49 s ([mesure de Q8](10-qualite.md#q8--diagnostic-dune-panne)). Le [post-mortem](../post-mortem/2026-12-13-panne-catalogue.md) explique cette attente et sa correction.
 - Un service arrêté volontairement reste signalé muet pendant 30 min, la durée sur laquelle la requête cherche son dernier envoi.
-- Aucun point de contact n'est configuré : les alertes se lisent dans Grafana. Envoyer un e-mail ou un message demanderait un compte et le réseau pendant la soutenance ([ADR 0002](../adr/0002-stack-observabilite.md)).
+- Toutes les alertes partent par courriel, au déclenchement puis à la résolution, vers une boîte de réception locale ([Mailpit](https://mailpit.axllent.org/), service `courriel`, lue sur `http://localhost:8025`) : ni compte ni réseau, rien ne sort du poste, ce qui permet de montrer l'alerte pendant la soutenance. Le point de contact « Équipe TicketRush » et la politique d'envoi sont à la fin du fichier des alertes. Mesuré le 14/12/2026 sur une copie : catalogue arrêté par `docker kill`, courriel « Service muet » reçu 30 s plus tard ; application web arrêtée, courriel reçu 27 s plus tard.
+- L'application web (nginx) n'envoie aucune métrique : le collecteur l'interroge toutes les 10 s (récepteur `httpcheck`, ajouté dans [`observabilite/otelcol-config.yaml`](../../observabilite/otelcol-config.yaml), copie de la configuration de l'image). L'alerte ne part que si l'application a répondu dans les 10 dernières minutes : au démarrage, Grafana est prêt avant elle, et la sonde échoue sans que rien ne soit en panne.
+- Que faire quand une alerte arrive : [runbook](../runbook.md), une procédure par alerte.
 - Comme pour les tableaux de bord, on modifie le fichier, jamais Grafana, qui refuse de modifier une règle chargée ainsi. Grafana ne relit ce fichier qu'au redémarrage : `docker compose restart observabilite`, qui garde les données.
 
 ## Événements
@@ -110,6 +113,7 @@ Les services échangent des événements par Redpanda ([ADR 0001](../adr/0001-br
 - Un événement décrit un fait passé, au passé, dans le langage du domaine (voir le glossaire) : `PlaceReservee`, `PaiementEchoue`.
 - Un topic par contexte, nommé `<contexte>.evenements`, par exemple `reservation.evenements`.
 - La clé du message est l'identifiant de l'agrégat concerné : tous les événements d'un même agrégat arrivent dans la même partition, donc dans l'ordre.
+- Chaque topic a 3 partitions. Il est créé au démarrage de la pile par le conteneur `topics` ([section 7](07-vue-deploiement.md)), avant les services : un consommateur qui s'abonne à un topic absent le fait créer par Redpanda avec 1 seule partition, et ne voit les deux autres qu'au rafraîchissement de ses métadonnées, 5 min plus tard par défaut. Un nouveau topic s'ajoute à la liste de ce conteneur, dans [`docker-compose.yml`](../../docker-compose.yml).
 
 ### Enveloppe
 
