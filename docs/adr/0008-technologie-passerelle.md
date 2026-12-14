@@ -1,6 +1,6 @@
 # ADR 0008 — Passerelle d'API avec Spring Cloud Gateway en version servlet
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 

@@ -1,6 +1,6 @@
 # ADR 0002 — OpenTelemetry et l'image grafana/otel-lgtm pour l'observabilité
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-11-24
 

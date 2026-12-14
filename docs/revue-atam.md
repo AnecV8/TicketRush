@@ -65,7 +65,7 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une lign
 ### Q4 — 50 000 arrivées en une minute (H,M), mesuré ❌
 
 - **Mesure** : le poste tient 8 000 arrivées par minute ; à 50 000, la passerelle sature (p95 de 15,4 s, 73 % des arrivées non envoyées par k6).
-- **Compromis** : fils de Tomcat plutôt que threads virtuels dans la passerelle (ADR 0008) : bien meilleur à charge moyenne, mais la passerelle reste le goulot au pic.
+- **Compromis Q4 / Q8** : pool de 200 fils de Tomcat plutôt que threads virtuels (ADR 0008). À 3 000 arrivées par minute, p95 de 33 ms au lieu de 4,7 s, mais un service bloqué occupe les fils et peut bloquer toute la passerelle (Q8) : limité par le délai de connexion de 2 s, reste l'action A7 du [post-mortem](post-mortem/2026-12-13-panne-catalogue.md).
 - **Risques** : R6 (passerelle, point de passage unique), R1 (le poste mesure le poste plus que l'architecture).
 - **Non-risque** : la file d'attente elle-même n'est pas le goulot (section 10).
 
@@ -90,11 +90,14 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une lign
 
 - **Non-risques** : 0 inversion d'ordre ; 1 000 entrées en double ramenées à 1 position ; 1 200 jetons invalides refusés sur 1 200.
 - **Point de sensibilité** : durée de vie du jeton d'admission (ADR 0006). Trop courte, des acheteurs perdent leur tour pendant le paiement ; trop longue, un jeton volé sert plus longtemps.
-- **Risque** : R14, création de nombreux comptes par un robot, non couverte.
+- **Risques** :
+  - R14 : création de nombreux comptes par un robot, non couverte ;
+  - R15 : Redis est sans persistance ; s'il redémarre pendant la vente, la file et les jetons en cours sont perdus (ADR 0010) ;
+  - D16 : la clé de test du jeton d'admission est versionnée dans le dépôt, donc quiconque lit le dépôt peut fabriquer un jeton. Acceptable en local, pas en production.
 
 ## Thèmes de risque
 
-Proposés, à confirmer à la relecture :
+Validés par Basma, à confirmer par Sihem :
 
 1. **La vente n'est pas encore construite.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposent sur le service de réservation et sur des ADR à écrire (cohérence du stock, saga). Leurs risques ne peuvent pas encore être mesurés.
 2. **La passerelle concentre les risques.** Goulot du pic (Q4 ❌), elle a propagé la panne d'un service (Q8) et reste sans délai de lecture (A7). Toute requête de l'application web y passe aussi (ADR 0012).
@@ -106,10 +109,10 @@ Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'
 
 ## Décisions et actions
 
-À REMPLIR après la relecture.
-
-| #  | Décision ou action | Responsable | Échéance | Suivi |
-|----|--------------------|-------------|----------|-------|
-| V1 |                    |             |          |       |
-
-À trancher à la relecture : passer les ADR 0001 à 0011 de « Proposé » à « Accepté », ou dire lesquels restent ouverts et pourquoi.
+| #  | Décision ou action                                                                                                                  | Responsable | Échéance   | Suivi           |
+|----|-------------------------------------------------------------------------------------------------------------------------------------|-------------|------------|-----------------|
+| V1 | ADR 0001, 0002, 0003 et 0007 passent à « Accepté »                                                                                  | Mariam      | 14/12/2026 | Fait (cette PR) |
+| V2 | ADR 0005, 0006, 0008, 0009, 0010 et 0012 passent à « Accepté »                                                                      | Basma       | 14/12/2026 | Fait (cette PR) |
+| V3 | ADR 0011 reste « Proposé » : le sujet demande CQRS pour le catalogue ; reprise avec une table de lecture, puis mise à jour de l'ADR | Basma       | À REMPLIR  | À faire         |
+| V4 | ADR 0004 reste « Proposé » jusqu'à la confirmation du découpage de la vente par Sihem                                               | Sihem       | À REMPLIR  | À faire         |
+| V5 | ADR de la cohérence du stock (Q1) et de la saga (Q3)                                                                                | Sihem       | À REMPLIR  | À faire         |

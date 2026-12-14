@@ -1,6 +1,6 @@
 # ADR 0006 — Sécurité : OpenID Connect avec Keycloak, jetons signés vérifiés à la passerelle et dans chaque service
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 

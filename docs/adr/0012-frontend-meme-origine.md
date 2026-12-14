@@ -1,6 +1,6 @@
 # ADR 0012 — Application web : l'API appelée par la même origine, jetons en mémoire
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-14
 

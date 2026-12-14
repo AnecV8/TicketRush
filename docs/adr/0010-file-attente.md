@@ -1,6 +1,6 @@
 # ADR 0010 — File d'attente dans Redis, tirage au sort avant l'ouverture, admission à débit fixe
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 

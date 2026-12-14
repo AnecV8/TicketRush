@@ -1,6 +1,6 @@
 # ADR 0007 — Traitement de flux : consommateur Spring Kafka idempotent, agrégats dans PostgreSQL, tableau de bord en SSE
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-12
 
