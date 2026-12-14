@@ -1,6 +1,6 @@
 # Modèle de menaces STRIDE — partie Accès
 
-Périmètre : la passerelle, la file d'attente, le catalogue, Keycloak et les deux jetons ([ADR 0006](../adr/0006-securite-oidc-jetons-signes.md)). La réservation et le paiement (Sihem) et l'analytique (Mariam) n'y figurent que par leurs échanges avec l'accès.
+Périmètre : la passerelle, la file d'attente, le catalogue, Keycloak et les deux jetons ([ADR 0006](../adr/0006-securite-oidc-jetons-signes.md)). La réservation et le paiement (Siham) et l'analytique (Mariam) n'y figurent que par leurs échanges avec l'accès.
 
 ## Ce qu'on protège
 

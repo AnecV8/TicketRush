@@ -1,6 +1,38 @@
 # 6. Vue d'exécution
 
 ## Scénario : réservation et paiement d'une place
+
+L'acheteur, admis par la file, bloque une place puis la paie ([ADR 0013](../adr/0013-coherence-stock.md), [ADR 0014](../adr/0014-saga-paiement.md)).
+
+```mermaid
+sequenceDiagram
+  actor A as Acheteur
+  participant G as Passerelle
+  participant R as Réservation
+  participant DB as PostgreSQL (schéma reservation)
+  participant P as Prestataire de paiement
+  participant K as Redpanda
+
+  A->>G: POST /api/reservations (jeton d'accès + jeton d'admission)
+  G->>G: vérifie les deux jetons
+  G->>R: transmet
+  R->>R: revérifie les jetons, vente du jeton = vente demandée
+  R->>DB: UPDATE conditionnel : places LIBRE → BLOQUEE (une transaction)
+  alt toutes les places obtenues
+    R-->>A: 201, places bloquées 5 min
+  else une place déjà prise
+    R-->>A: 409, rien n'est bloqué
+  end
+  A->>G: POST /api/reservations/{id}/paiement
+  G->>R: transmet
+  R->>DB: transaction 1 : BLOQUEE → PAIEMENT_EN_COURS
+  R->>P: débit, Idempotency-Key = réservation (hors transaction, 2 s max)
+  P-->>R: ACCEPTE
+  R->>DB: transaction 2 : places VENDUE, billets, VenteConfirmee dans la boîte d'envoi
+  R-->>A: 200, réservation confirmée
+  R->>K: le relais publie VenteConfirmee (et StockEpuise à la dernière place)
+```
+
 ## Scénario : entrée dans la file d'attente et admission
 
 Un acheteur connecté entre dans la file d'une vente ouverte, attend son tour, puis reçoit son jeton d'admission ([Q4](10-qualite.md#q4--absorption-du-pic-par-la-file-dattente), [Q12](10-qualite.md#q12--équité-de-ladmission), [Q13](10-qualite.md#q13--robots-et-rejeu-de-jetons)). La file connaît la vente et son heure d'ouverture par l'événement `VenteProgrammee` du catalogue ([ADR 0010](../adr/0010-file-attente.md)).
@@ -51,6 +83,25 @@ sequenceDiagram
 Mesures du 12/12/2026 sur un poste : 0 inversion entre l'ordre d'arrivée et l'ordre d'admission sur 6 000 arrivées (Q12) ; 8 000 arrivées par minute tenues, la passerelle saturant au-delà (Q4 non atteint, voir [section 10](10-qualite.md#q4--absorption-du-pic-par-la-file-dattente)).
 
 ## Scénario : panne du prestataire de paiement pendant la vente
+
+Le comité arrête le prestataire (`docker compose stop paiement-simule`) pendant une vente (Q3).
+
+```mermaid
+sequenceDiagram
+  actor A as Acheteur
+  participant R as Réservation
+  participant DB as PostgreSQL
+  participant P as Prestataire (arrêté)
+
+  A->>R: POST /paiement
+  R->>DB: BLOQUEE → PAIEMENT_EN_COURS
+  R-xP: débit : connexion refusée ou délai de 2 s dépassé
+  R->>DB: PAIEMENT_EN_COURS → BLOQUEE (places toujours à l'acheteur)
+  R-->>A: 503, réessayez avant l'expiration
+  Note over R,P: après 5 échecs, le disjoncteur s'ouvre : réponse 503 immédiate, sans appeler le prestataire
+  Note over R,DB: toutes les 5 s, les réservations expirées sont libérées : les places reviennent en vente
+  Note over A,R: la file d'attente, le catalogue et l'analytique continuent de fonctionner
+```
 
 ## Scénario : panne d'un service et alerte
 

@@ -1,6 +1,6 @@
 # Event Storming — Accès : de l'arrivée à l'admission
 
-Partie rédigée par Basma, à assembler en séance de mise en commun avec celles de Sihem (de la réservation au billet émis) et de Mariam (événements consommés par l'analytique, incidents). L'assemblage final est fait par Sihem.
+Partie rédigée par Basma, à assembler en séance de mise en commun avec celles de Siham (de la réservation au billet émis) et de Mariam (événements consommés par l'analytique, incidents). L'assemblage final est fait par Siham.
 
 Notation d'Event Storming (Brandolini), avec les couleurs habituelles des post-it :
 
@@ -54,10 +54,10 @@ flowchart LR
     P3[Dès que le stock est épuisé : fermer la file]:::pol --> E12[FileFermee]:::evt
   end
 
-  subgraph RES[Réservation et paiement · Sihem]
+  subgraph RES[Réservation et paiement · Siham]
     C5[Réserver une place avec le jeton]:::cmd
     E13[StockEpuise]:::evt
-    H3{{Nom et contenu de l'événement de stock épuisé : à fixer avec Sihem}}:::hot
+    H3{{Nom et contenu de l'événement de stock épuisé : à fixer avec Siham}}:::hot
   end
 
   E1 --> V1
@@ -101,6 +101,6 @@ L'agrégat est une frontière de cohérence : ces règles sont vérifiées à ch
 | # | Question | Qui tranche | Où |
 |---|---|---|---|
 | H1 | Les acheteurs arrivés avant l'ouverture sont-ils rangés par ordre d'arrivée ou tirés au sort ? Le tirage évite de récompenser les robots qui arrivent les premiers | Basma | ADR File d'attente |
-| H2 | Valeur du débit d'admission N | Basma, avec la capacité mesurée par Sihem | ADR File d'attente, test k6 |
-| H3 | Nom et contenu de l'événement « stock épuisé » publié par la réservation | Sihem | Contrat dans `contrats/reservation/` |
-| H4 | Le jeton d'admission est-il vérifié par la passerelle, par la réservation, ou les deux (défense en profondeur) ? | Basma et Sihem | ADR Sécurité |
+| H2 | Valeur du débit d'admission N | Basma, avec la capacité mesurée par Siham | ADR File d'attente, test k6 |
+| H3 | Nom et contenu de l'événement « stock épuisé » publié par la réservation | Siham | Contrat dans `contrats/reservation/` |
+| H4 | Le jeton d'admission est-il vérifié par la passerelle, par la réservation, ou les deux (défense en profondeur) ? | Basma et Siham | ADR Sécurité |

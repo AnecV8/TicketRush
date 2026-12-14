@@ -68,7 +68,7 @@ Le service `analytique` est un consommateur Spring Kafka simple : il tient ses a
 
 | Étape                                       | Budget                                    |
 |---------------------------------------------|-------------------------------------------|
-| Relais de l'outbox et transit dans Redpanda | Fixé avec l'ADR de la réservation (Sihem) |
+| Relais de l'outbox et transit dans Redpanda | 500 ms au plus : relais toutes les 500 ms ([ADR 0014](0014-saga-paiement.md)) |
 | Attente du lot (`fetch.max.wait.ms`)        | 500 ms au plus                            |
 | Transaction PostgreSQL du lot               | Quelques dizaines de millisecondes        |
 | Envoi SSE                                   | 1 s au plus                               |

@@ -20,15 +20,18 @@ Les scénarios sont ceux de la [section 10](10-qualite.md) que l'ADR cite pour j
 | [0010](../adr/0010-file-attente.md)                | File d'attente dans Redis, tirage au sort avant l'ouverture, admission à débit fixe                         | Basma      | Q2, Q4, Q12, Q13                      |
 | [0011](../adr/0011-cache-catalogue.md)             | Catalogue : modèle de lecture séparé (CQRS) et cache Redis                                                  | Basma      | Q4, Q14                               |
 | [0012](../adr/0012-frontend-meme-origine.md)       | Application web : l'API appelée par la même origine, jetons en mémoire                                      | Basma      | Q4, Q5, Q11                           |
+| [0013](../adr/0013-coherence-stock.md)             | Stock des places dans PostgreSQL, bloqué par une mise à jour conditionnelle                                 | Siham      | Q1, Q2, Q7                            |
+| [0014](../adr/0014-saga-paiement.md)               | Saga de paiement orchestrée par la réservation, prestataire appelé hors transaction                         | Siham      | Q1, Q3, Q6, Q7                        |
+| [0015](../adr/0015-communication.md)               | Communication synchrone pour l'acheteur, asynchrone entre les services                                      | Siham      | Q1, Q2, Q3, Q7, Q9, Q10               |
 
 ## Sujets imposés par le projet
 
 Le sujet exige au moins 12 ADR, dont ces cinq sujets.
 
-| Sujet imposé        | ADR                                                | État                                                                                                           |
-|---------------------|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| Style architectural | [0005](../adr/0005-style-architectural.md)         | Écrit                                                                                                          |
-| Découpage           | [0004](../adr/0004-decoupage-services.md)          | Écrit                                                                                                          |
-| Communication       | —                                                  | À écrire par Sihem (synchrone pour l'acheteur, asynchrone entre domaines ; en partie couvert par 0001 et 0005) |
-| Cohérence du stock  | —                                                  | À écrire par Sihem (action V5 de la revue ATAM, PR #54)                                                        |
-| Sécurité            | [0006](../adr/0006-securite-oidc-jetons-signes.md) | Écrit                                                                                                          |
+| Sujet imposé        | ADR                                                | État                                       |
+|---------------------|----------------------------------------------------|--------------------------------------------|
+| Style architectural | [0005](../adr/0005-style-architectural.md)         | Écrit                                      |
+| Découpage           | [0004](../adr/0004-decoupage-services.md)          | Écrit                                      |
+| Communication       | [0015](../adr/0015-communication.md)               | Écrit                                      |
+| Cohérence du stock  | [0013](../adr/0013-coherence-stock.md)             | Écrit (action V5 de la revue ATAM, PR #54) |
+| Sécurité            | [0006](../adr/0006-securite-oidc-jetons-signes.md) | Écrit                                      |

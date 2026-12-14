@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockEpuise v1",
+    "description": "La dernière place d'une vente vient d'être vendue : il n'y a plus rien à réserver. Publié une seule fois par vente sur reservation.evenements, clé = spectacleId. Consommé par la file d'attente pour fermer la file (carte de contexte R4).",
+    "type": "object",
+    "required": [
+        "spectacleId",
+        "placesVendues"
+    ],
+    "properties": {
+        "spectacleId": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "placesVendues": {
+            "type": "integer",
+            "minimum": 1
+        }
+    },
+    "additionalProperties": false
+}

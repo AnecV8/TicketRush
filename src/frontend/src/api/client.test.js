@@ -47,6 +47,16 @@ describe('appelerApi', () => {
     expect(requete.body).toBe('{"placeId":"p1"}');
   });
 
+  it('ajoute la clé d\'idempotence si on la donne, et seulement dans ce cas', async () => {
+    const envoyer = faussesReponses(201, { id: 'r1' });
+    const appelerApi = creerClientApi(connecte(), envoyer);
+    await appelerApi('/api/reservations', { methode: 'POST', corps: {}, cleIdempotence: 'cle-1' });
+    await appelerApi('/api/reservations/r1');
+
+    expect(envoyer.mock.calls[0][1].headers['Idempotency-Key']).toBe('cle-1');
+    expect(envoyer.mock.calls[1][1].headers['Idempotency-Key']).toBeUndefined();
+  });
+
   it('renvoie vers la connexion sur un 401', async () => {
     const kc = connecte();
     const appel = creerClientApi(kc, faussesReponses(401, null))('/api/file-attente/ventes/1/entree', { methode: 'POST' });
