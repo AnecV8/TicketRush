@@ -1,6 +1,6 @@
 # Event Storming — Plateforme : analytique et incidents
 
-Partie rédigée par Mariam, à assembler en séance de mise en commun avec celles de Basma ([accès](event-storming-acces.md)) et de Sihem (de la réservation au billet émis). L'assemblage final est fait par Sihem.
+Partie rédigée par Mariam, à assembler en séance de mise en commun avec celles de Basma ([accès](event-storming-acces.md)) et de Siham (de la réservation au billet émis). L'assemblage final est fait par Siham.
 
 Deux flux : les événements de vente que l'analytique consomme pour le tableau de bord de l'organisateur ([ADR 0007](../adr/0007-traitement-flux-analytique.md)), puis le parcours d'un incident, de la panne au post-mortem ([section 8](../arc42/08-concepts-transverses.md#slo-et-budgets-derreur)). Même notation que la partie accès : orange pour les événements, bleu pour les commandes, jaune pâle pour les acteurs, jaune pour les agrégats, lilas pour les politiques, rose pour les systèmes externes, vert pour les vues, rouge pour les points chauds.
 
@@ -143,7 +143,7 @@ Numérotés à la suite de ceux de la partie accès (H1 à H4).
 
 | # | Question | Qui tranche | Où |
 |---|---|---|---|
-| H5 | Une vente peut-elle être annulée ou remboursée après `VenteConfirmee` ? Si oui, il faut un événement que l'analytique retranche, sinon le chiffre d'affaires est faux | Sihem, avec Mariam | Contrat dans `contrats/reservation/`, ADR de la saga |
+| H5 | Une vente peut-elle être annulée ou remboursée après `VenteConfirmee` ? Si oui, il faut un événement que l'analytique retranche, sinon le chiffre d'affaires est faux | Siham, avec Mariam | Contrat dans `contrats/reservation/`, ADR de la saga. **Traité** : non, une vente confirmée n'est ni annulée ni remboursée dans cette version ; aucun événement à retrancher. Seul cas limite : un paiement accepté après l'expiration, ni confirmé ni publié (dette D18) |
 | H6 | `AcheteurAAbandonne` et `JetonAdmissionExpire` ne sont pas publiés : « acheteurs en attente » (entrées moins admissions) compte encore ceux qui sont partis | Basma, avec Mariam | Contrats dans `contrats/file-attente/`, ADR 0010 |
 | H7 | Les alertes n'ont aucun canal de notification : en local, elles ne se voient que dans Grafana. Faut-il un point de contact (courriel, webhook) pour la démonstration ? | Mariam | Section 8, alertes. **Traité (#67)** : chaque alerte part par courriel vers Mailpit, au déclenchement et à la résolution |
 | H8 | L'application web n'envoie aucune métrique : son arrêt ne déclenche pas « Service muet » | Mariam, avec Basma | Section 8, alertes. **Traité (#67)** : le collecteur interroge l'application web toutes les 10 s, alerte « Application web injoignable » |

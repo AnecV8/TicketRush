@@ -5,7 +5,7 @@ Les choix structurants et le scénario de qualité que chacun sert. TicketRush t
 | Problème | Choix | Scénarios servis | Décision |
 |---|---|---|---|
 | Découper le système | Un service par contexte délimité, en petit nombre, hexagonal à l'intérieur ; les services échangent des événements, pas d'appel HTTP entre eux | Q7, Q10 | [ADR 0004](../adr/0004-decoupage-services.md), [ADR 0005](../adr/0005-style-architectural.md) |
-| Faire circuler les faits | Bus d'événements Redpanda, un topic par contexte ; boîte d'envoi (outbox) dans chaque producteur, pour qu'aucun fait ne se perde | Q3, Q6, Q9 | [ADR 0001](../adr/0001-broker-evenements.md), [ADR 0009](../adr/0009-boite-envoi-catalogue.md), [ADR 0014](../adr/0014-saga-paiement.md) |
+| Faire circuler les faits | Bus d'événements Redpanda, un topic par contexte ; boîte d'envoi (outbox) dans chaque producteur, pour qu'aucun fait ne se perde | Q3, Q6, Q9 | [ADR 0001](../adr/0001-broker-evenements.md), [ADR 0009](../adr/0009-boite-envoi-catalogue.md), [ADR 0015](../adr/0015-communication.md) |
 | Absorber le pic d'arrivées | File d'attente virtuelle dans Redis, tirage au sort avant l'ouverture, admission à débit fixe | Q4, Q12, Q13 | [ADR 0010](../adr/0010-file-attente.md) |
 | Tenir les lectures au pic | Catalogue en CQRS, lectures mises en cache dans Redis | Q14 | [ADR 0011](../adr/0011-cache-catalogue.md) |
 | Ne jamais vendre deux fois une place | Stock dans PostgreSQL seul, bloqué par une mise à jour conditionnelle ; billet dont la clé est la place | Q1, Q2 | [ADR 0013](../adr/0013-coherence-stock.md) |

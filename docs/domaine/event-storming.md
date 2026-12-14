@@ -1,6 +1,6 @@
 # Event Storming — le parcours d'achat complet
 
-Assemblage des deux parties de l'Event Storming, fait par Siham : la [partie accès](event-storming-acces.md) de Basma (de l'arrivée à l'admission) et la [partie vente](event-storming-vente.md) de Siham (de la réservation au billet émis). Les événements que consomme l'analytique de Mariam sont ajoutés en fin de parcours. Chaque partie garde le détail de ses événements, de ses règles et de ses points chauds ; ce document montre comment elles s'emboîtent.
+Assemblage des trois parties de l'Event Storming, fait par Siham : la [partie accès](event-storming-acces.md) de Basma (de l'arrivée à l'admission), la [partie vente](event-storming-vente.md) de Siham (de la réservation au billet émis) et la [partie plateforme](event-storming-plateforme.md) de Mariam (événements consommés par l'analytique, incidents), résumée ici en fin de parcours. Chaque partie garde le détail de ses événements, de ses règles et de ses points chauds ; ce document montre comment elles s'emboîtent.
 
 ## Le parcours en un coup d'œil
 
