@@ -6,6 +6,12 @@ spring:
       # Désactivés ici, contrairement au gabarit : mesuré avec k6, ils faisaient monter le p95 à 4,7 s dès
       # 3 000 arrivées par minute, contre 33 ms avec le pool de threads de Tomcat (ADR 0008).
       enabled: false
+  http:
+    clients:
+      # Délai de connexion aux services : un service arrêté donne une 502 en 2 s, au lieu d'environ 50 s
+      # pendant lesquelles les fils de Tomcat s'épuisaient et bloquaient toutes les routes (mesure de Q8, ADR 0008).
+      # Pas de délai de lecture : il couperait le flux SSE du tableau de bord de l'analytique.
+      connect-timeout: 2s
   cloud:
     gateway:
       server:
