@@ -17,7 +17,7 @@ class SpectacleTest {
     static final UUID ORGANISATEUR = UUID.randomUUID();
 
     static Spectacle programmer(Instant debut, Instant ouverture, List<CategorieDePlaces> categories) {
-        return Spectacle.programmer(ORGANISATEUR, " Concert de clôture ", "Arena Paris", debut, ouverture, "EUR",
+        return Spectacle.programmer(ORGANISATEUR, " Concert de clôture ", " Orchestre de Paris ", "Accor Arena", "Paris", debut, ouverture, "EUR",
                 categories, MAINTENANT, UUID::randomUUID);
     }
 
@@ -27,6 +27,8 @@ class SpectacleTest {
                 List.of(new CategorieDePlaces("fosse", 4500, 3), new CategorieDePlaces("assise", 6500, 2)));
 
         assertThat(spectacle.titre()).isEqualTo("Concert de clôture");
+        assertThat(spectacle.artiste()).isEqualTo("Orchestre de Paris");
+        assertThat(spectacle.salle()).isEqualTo("Accor Arena");
         assertThat(spectacle.places()).hasSize(5)
                 .extracting(Place::libelle).containsExactly("Fosse 0001", "Fosse 0002", "Fosse 0003", "Assise 0001", "Assise 0002");
         assertThat(spectacle.places()).extracting(Place::placeId).doesNotHaveDuplicates();
@@ -42,6 +44,15 @@ class SpectacleTest {
         assertThat(evenement.organisateurId()).isEqualTo(ORGANISATEUR);
         assertThat(evenement.ouvertureVente()).isEqualTo(OUVERTURE);
         assertThat(evenement.places()).isEqualTo(spectacle.places());
+    }
+
+    @Test
+    void artiste_et_salle_sont_facultatifs() {
+        Spectacle spectacle = Spectacle.programmer(ORGANISATEUR, "Concert", " ", null, "Paris", DEBUT, OUVERTURE, "EUR",
+                List.of(new CategorieDePlaces("fosse", 4500, 1)), MAINTENANT, UUID::randomUUID);
+
+        assertThat(spectacle.artiste()).isNull();
+        assertThat(spectacle.salle()).isNull();
     }
 
     @Test

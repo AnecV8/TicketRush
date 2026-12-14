@@ -42,7 +42,7 @@ class SpectacleControleur {
     @PostMapping
     ResponseEntity<Map<String, UUID>> programmer(@Valid @RequestBody DemandeProgrammation corps, @AuthenticationPrincipal Jwt jeton) {
         UUID id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.fromString(jeton.getSubject()), corps.titre(),
-                corps.lieu(), corps.debut(), corps.ouvertureVente(), corps.devise(),
+                corps.artiste(), corps.salle(), corps.lieu(), corps.debut(), corps.ouvertureVente(), corps.devise(),
                 corps.categories().stream().map(c -> new CategorieDePlaces(c.nom(), c.prixCentimes(), c.nombrePlaces())).toList()));
         return ResponseEntity.created(URI.create("/api/catalogue/spectacles/" + id)).body(Map.of("id", id));
     }
@@ -57,7 +57,8 @@ class SpectacleControleur {
         return ResponseEntity.of(consulter.spectacle(id));
     }
 
-    record DemandeProgrammation(@NotBlank String titre, @NotBlank String lieu, @NotNull Instant debut,
+    /** artiste et salle sont facultatifs. */
+    record DemandeProgrammation(@NotBlank String titre, String artiste, String salle, @NotBlank String lieu, @NotNull Instant debut,
                                 @NotNull Instant ouvertureVente, @NotBlank String devise,
                                 @NotEmpty List<@Valid @NotNull Categorie> categories) {
 

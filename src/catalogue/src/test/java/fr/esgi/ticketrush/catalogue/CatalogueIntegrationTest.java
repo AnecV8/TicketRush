@@ -90,7 +90,7 @@ class CatalogueIntegrationTest {
 
     static String demande(Instant ouverture, Instant debut, int places) {
         return """
-                {"titre": "Concert de clôture", "lieu": "Arena Paris", "debut": "%s", "ouvertureVente": "%s", "devise": "EUR",
+                {"titre": "Concert de clôture", "artiste": "Orchestre de Paris", "salle": "Accor Arena", "lieu": "Paris", "debut": "%s", "ouvertureVente": "%s", "devise": "EUR",
                  "categories": [{"nom": "fosse", "prixCentimes": 4500, "nombrePlaces": %d},
                                 {"nom": "assise", "prixCentimes": 6500, "nombrePlaces": 2}]}
                 """.formatted(debut, ouverture, places);
@@ -109,6 +109,8 @@ class CatalogueIntegrationTest {
         mvc.perform(get("/api/catalogue/spectacles/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titre").value("Concert de clôture"))
+                .andExpect(jsonPath("$.artiste").value("Orchestre de Paris"))
+                .andExpect(jsonPath("$.salle").value("Accor Arena"))
                 .andExpect(jsonPath("$.categories.length()").value(2))
                 .andExpect(jsonPath("$.categories[?(@.nom == 'fosse')].nombrePlaces").value(3));
         mvc.perform(get("/api/catalogue/spectacles")).andExpect(status().isOk())
@@ -198,7 +200,7 @@ class CatalogueIntegrationTest {
         Instant ouverture = Instant.now().plus(Duration.ofDays(3));
         UUID id;
         try (Scope portee = requete.makeCurrent()) {
-            id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.randomUUID(), "Trace", "Lyon", ouverture.plus(Duration.ofDays(1)),
+            id = programmer.executer(new ProgrammerSpectacle.Demande(UUID.randomUUID(), "Trace", null, null, "Lyon", ouverture.plus(Duration.ofDays(1)),
                     ouverture, "EUR", List.of(new CategorieDePlaces("fosse", 1000, 1))));
         }
         String traceparent = jdbc.queryForObject("SELECT traceparent FROM boite_envoi WHERE cle = ?", String.class, id.toString());

@@ -24,12 +24,12 @@ import fr.esgi.ticketrush.catalogue.domaine.Spectacle;
 class SpectaclesJdbc implements Spectacles {
 
     private static final String RESUME = """
-            SELECT s.id, s.titre, s.lieu, s.debut, s.ouverture_vente, s.devise,
+            SELECT s.id, s.titre, s.artiste, s.salle, s.lieu, s.debut, s.ouverture_vente, s.devise,
                    p.categorie, min(p.prix_centimes) AS prix_centimes, count(*) AS nombre_places
             FROM spectacle s JOIN place p ON p.spectacle_id = s.id
             """;
     private static final String GROUPEMENT = """
-             GROUP BY s.id, s.titre, s.lieu, s.debut, s.ouverture_vente, s.devise, p.categorie
+             GROUP BY s.id, s.titre, s.artiste, s.salle, s.lieu, s.debut, s.ouverture_vente, s.devise, p.categorie
              ORDER BY s.debut, s.id, p.categorie
             """;
 
@@ -42,9 +42,9 @@ class SpectaclesJdbc implements Spectacles {
     @Override
     public void ajouter(Spectacle spectacle) {
         jdbc.update("""
-                INSERT INTO spectacle (id, organisateur_id, titre, lieu, debut, ouverture_vente, devise)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, spectacle.id(), spectacle.organisateurId(), spectacle.titre(), spectacle.lieu(),
+                INSERT INTO spectacle (id, organisateur_id, titre, artiste, salle, lieu, debut, ouverture_vente, devise)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, spectacle.id(), spectacle.organisateurId(), spectacle.titre(), spectacle.artiste(), spectacle.salle(), spectacle.lieu(),
                 Timestamp.from(spectacle.debut()), Timestamp.from(spectacle.ouvertureVente()), spectacle.devise());
         List<Place> places = spectacle.places();
         jdbc.batchUpdate("INSERT INTO place (place_id, spectacle_id, libelle, categorie, prix_centimes) VALUES (?, ?, ?, ?, ?)",
@@ -72,7 +72,7 @@ class SpectaclesJdbc implements Spectacles {
 
     private static Ligne ligne(ResultSet rs, int numero) throws SQLException {
         ResumeSpectacle spectacle = new ResumeSpectacle(rs.getObject("id", UUID.class), rs.getString("titre"),
-                rs.getString("lieu"), rs.getTimestamp("debut").toInstant(), rs.getTimestamp("ouverture_vente").toInstant(),
+                rs.getString("artiste"), rs.getString("salle"), rs.getString("lieu"), rs.getTimestamp("debut").toInstant(), rs.getTimestamp("ouverture_vente").toInstant(),
                 rs.getString("devise"), List.of());
         return new Ligne(spectacle, new ResumeSpectacle.Categorie(rs.getString("categorie"), rs.getLong("prix_centimes"),
                 rs.getInt("nombre_places")));
@@ -87,7 +87,7 @@ class SpectaclesJdbc implements Spectacles {
             categories.computeIfAbsent(ligne.spectacle().id(), id -> new ArrayList<>()).add(ligne.categorie());
         }
         return spectacles.values().stream()
-                .map(s -> new ResumeSpectacle(s.id(), s.titre(), s.lieu(), s.debut(), s.ouvertureVente(), s.devise(),
+                .map(s -> new ResumeSpectacle(s.id(), s.titre(), s.artiste(), s.salle(), s.lieu(), s.debut(), s.ouvertureVente(), s.devise(),
                         List.copyOf(categories.get(s.id()))))
                 .toList();
     }
