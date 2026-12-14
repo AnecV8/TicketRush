@@ -148,6 +148,34 @@ services:
     depends_on:
       passerelle:
         condition: service_started
+        
+  # le service et son prestataire de paiement (ADR 0013, ADR 0014).
+  reservation:
+    build: ./src/reservation
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: reservation
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      paiement-simule:
+        condition: service_healthy
+      observabilite:
+        condition: service_started
+
+  # Prestataire de paiement simulé et instable (contrainte T5). Réglages : TAUX_REFUS, TAUX_PANNE, LATENCE_MS.
+  paiement-simule:
+    build: ./src/paiement-simule
+    environment:
+      TAUX_REFUS: ${TICKETRUSH_TAUX_REFUS:-0.1}
+      TAUX_PANNE: ${TICKETRUSH_TAUX_PANNE:-0.0}
+      LATENCE_MS: ${TICKETRUSH_LATENCE_PAIEMENT_MS:-100}
+    mem_limit: 256m
 
   gabarit:
     build: ./src/gabarit-service
