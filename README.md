@@ -15,6 +15,7 @@ docker compose up -d
 - `docs/domaine/` : Event Storming, sous-domaines et carte de contexte
 - `docs/securite/` : modèle de menaces STRIDE
 - `docs/post-mortem/` : post-mortems des incidents
+- `docs/revue-atam.md` : revue ATAM allégée (scénarios, compromis, risques)
 - `src/` : code
 - `contrats/` : schémas des événements échangés par Redpanda
 - `load-tests/` : scripts k6
