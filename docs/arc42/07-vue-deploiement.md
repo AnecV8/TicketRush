@@ -17,6 +17,8 @@ Infrastructure :
 | `observabilite` | `grafana/otel-lgtm:0.8.1`        | Collecteur OpenTelemetry, Prometheus, Tempo, Loki, Grafana (ADR 0002)                         | 3000, 4317, 4318 | Aucun                                  | Aucune ; tableaux de bord, alertes et configuration du collecteur chargés de `observabilite/` |
 | `courriel`      | `axllent/mailpit:v1.21.8`        | Boîte de réception locale des courriels d'alerte de Grafana (Mailpit) : rien ne sort du poste | 8025             | Celui de l'image                       | Aucune                                                                                        |
 
+Le conteneur `topics` (même image que Redpanda) crée au démarrage les topics `catalogue.evenements`, `file-attente.evenements` et `reservation.evenements`, avec 3 partitions, puis s'arrête. Le catalogue, la file d'attente et l'analytique ne démarrent qu'après sa réussite. `docker compose ps` ne le montre donc pas ; `docker compose ps -a` le montre arrêté (`Exited (0)`).
+
 Services applicatifs :
 
 | Service        | Construit depuis      | Rôle                                                                                                           | Port hôte                                     | Démarre quand                                                                         |

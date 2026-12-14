@@ -112,6 +112,7 @@ Les services échangent des événements par Redpanda ([ADR 0001](../adr/0001-br
 - Un événement décrit un fait passé, au passé, dans le langage du domaine (voir le glossaire) : `PlaceReservee`, `PaiementEchoue`.
 - Un topic par contexte, nommé `<contexte>.evenements`, par exemple `reservation.evenements`.
 - La clé du message est l'identifiant de l'agrégat concerné : tous les événements d'un même agrégat arrivent dans la même partition, donc dans l'ordre.
+- Chaque topic a 3 partitions. Il est créé au démarrage de la pile par le conteneur `topics` ([section 7](07-vue-deploiement.md)), avant les services : un consommateur qui s'abonne à un topic absent le fait créer par Redpanda avec 1 seule partition, et ne voit les deux autres qu'au rafraîchissement de ses métadonnées, 5 min plus tard par défaut. Un nouveau topic s'ajoute à la liste de ce conteneur, dans [`docker-compose.yml`](../../docker-compose.yml).
 
 ### Enveloppe
 
