@@ -98,7 +98,7 @@ public final class Spectacle {
     }
 
     public VenteProgrammee venteProgrammee(Instant programmeeLe) {
-        return new VenteProgrammee(id, organisateurId, titre, lieu, debut, ouvertureVente, devise, places, programmeeLe);
+        return new VenteProgrammee(id, organisateurId, titre, artiste, salle, lieu, debut, ouvertureVente, devise, places, programmeeLe);
     }
 
     private static String texte(String valeur, String champ) {

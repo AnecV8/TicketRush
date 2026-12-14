@@ -34,9 +34,17 @@ Règles : l'ouverture de la vente est dans le futur et avant le début du specta
 
 La recherche filtre la liste des spectacles à venir déjà en cache : elle ne lit pas PostgreSQL de plus au pic (Q14).
 
+## Modèles d'écriture et de lecture (CQRS)
+
+- **Écriture** : l'agrégat `Spectacle`, tables `spectacle` et `place` (toutes les places, reprises par la réservation).
+- **Lecture** : table `spectacle_lecture`, une ligne par spectacle et ses catégories résumées en JSON. Toutes les consultations et la recherche la lisent.
+- **Projection** : `ProjectionCatalogue` transforme `VenteProgrammee` en ligne de lecture, dans la même transaction que l'écriture.
+
+Détail et alternatives : [ADR 0011](../../docs/adr/0011-cache-catalogue.md).
+
 ## Cache
 
-La liste des spectacles à venir et la fiche d'un spectacle sont mises en cache dans Redis pendant 5 s ([ADR 0011](../../docs/adr/0011-cache-catalogue.md), Q14). Programmer un spectacle vide la liste en cache. Si Redis est en panne, le catalogue lit PostgreSQL.
+La liste des spectacles à venir et la fiche d'un spectacle sont mises en cache dans Redis pendant 5 s ([ADR 0011](../../docs/adr/0011-cache-catalogue.md), Q14). Programmer un spectacle vide la liste en cache. Si Redis est en panne, le catalogue lit directement le modèle de lecture.
 
 ## Événement publié
 
@@ -47,7 +55,7 @@ La liste des spectacles à venir et la fiche d'un spectacle sont mises en cache 
 | Paquet           | Contenu                                                                                                        |
 |------------------|----------------------------------------------------------------------------------------------------------------|
 | `domaine`        | Agrégat `Spectacle` et ses règles, événement `VenteProgrammee` (Java pur)                                      |
-| `application`    | Cas d'utilisation `ProgrammerSpectacle` et `ConsulterCatalogue`, ports                                         |
+| `application`    | Cas d'utilisation `ProgrammerSpectacle`, `ConsulterCatalogue` et `RechercherSpectacles`, projection, ports     |
 | `infrastructure` | API web, sécurité, PostgreSQL (schéma `catalogue`, Flyway), cache Redis, boîte d'envoi et relais vers Redpanda |
 
 ## Tests

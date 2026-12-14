@@ -13,7 +13,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import fr.esgi.ticketrush.catalogue.application.RechercherSpectacles.Criteres;
-import fr.esgi.ticketrush.catalogue.domaine.Spectacle;
 
 class RechercherSpectaclesTest {
 
@@ -23,7 +22,7 @@ class RechercherSpectaclesTest {
             "2026-12-20T23:30:00Z"); // 21/12 à 0 h 30, heure de Paris
     static final ResumeSpectacle SANS_ARTISTE = resume("Gala", null, null, "Lyon", "2026-12-22T19:00:00Z");
 
-    final RechercherSpectacles recherche = new RechercherSpectacles(new ConsulterCatalogue(new SpectaclesFixes(),
+    final RechercherSpectacles recherche = new RechercherSpectacles(new ConsulterCatalogue(new VueFixe(),
             Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC)));
 
     static ResumeSpectacle resume(String titre, String artiste, String salle, String lieu, String debut) {
@@ -64,11 +63,11 @@ class RechercherSpectaclesTest {
         assertThat(chercher(LocalDate.parse("2026-12-20"), "paris", "orchestre")).containsExactly(CONCERT);
     }
 
-    /** Port de persistance en mémoire : trois spectacles à venir. */
-    static class SpectaclesFixes implements Spectacles {
+    /** Modèle de lecture en mémoire : trois spectacles à venir. */
+    static class VueFixe implements VueCatalogue {
 
         @Override
-        public void ajouter(Spectacle spectacle) {
+        public void enregistrer(ResumeSpectacle resume) {
             throw new UnsupportedOperationException();
         }
 
