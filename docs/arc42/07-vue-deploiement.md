@@ -24,9 +24,10 @@ Services applicatifs :
 | `catalogue`    | `src/catalogue`       | Spectacles et places, publie `catalogue.evenements` par une boîte d'envoi (ADR 0009)                           | Aucun : joignable par la passerelle seulement | `postgres`, `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré |
 | `file-attente` | `src/file-attente`    | File d'attente des ventes dans Redis, admission de N acheteurs par seconde et jeton d'admission (ADR 0010)     | Aucun : joignable par la passerelle seulement | `redis`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré             |
 | `analytique`   | `src/analytique`      | Agrégats des topics du catalogue, de la réservation et de la file d'attente, tableau de bord en SSE (ADR 0007) | Aucun : joignable par la passerelle seulement | `postgres`, `redpanda` et `keycloak` sont prêts, `observabilite` est démarré          |
+| `frontend`     | `src/frontend`        | Application web servie par nginx, qui renvoie `/api/**` vers la passerelle (ADR 0003, ADR 0012)                | 5173                                          | `passerelle` est démarrée                                                             |
 | `gabarit`      | `src/gabarit-service` | Modèle de service, lancé seulement avec le profil `gabarit`                                                    | 8099                                          | `observabilite` est démarré                                                           |
 
-Chaque service applicatif a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL.
+Chaque service Java a son healthcheck dans son `Dockerfile` (`/actuator/health/readiness`), sa mémoire limitée à 512 Mo (contrainte T2, ADR 0003), et, s'il en a, ses données dans son propre schéma PostgreSQL. Le conteneur `frontend`, lui, a son healthcheck dans `docker-compose.yml` et sa mémoire limitée à 64 Mo.
 
 ## 7.2 Réseau
 
@@ -81,6 +82,7 @@ La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubunt
 | Contrats d'événements                                                                                          | Exemples conformes à leur schéma, compatibilité avec les schémas de la branche cible ([section 8](08-concepts-transverses.md))    |
 | Infrastructure                                                                                                 | `docker-compose.yml` valide ; PostgreSQL, Redis et Redpanda passent `healthy` ; Redpanda annonce `localhost:19092` à l'extérieur  |
 | Performance (Q14, catalogue)                                                                                   | Passerelle, catalogue et leurs dépendances démarrés ; seuils k6 de Q14 sur la lecture du catalogue ([section 10](10-qualite.md))  |
+| Application web                                                                                                | `npm ci`, tests Vitest, construction de l'application ; puis construction de l'image Docker                                       |
 | Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`, `analytique`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
 Les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Le job « Performance » démarre, lui, le vrai Keycloak, l'observabilité, la passerelle et le catalogue avec Docker Compose, et attend qu'ils soient prêts : seuls la file d'attente et l'analytique ne sont pas encore démarrées en CI (dette D5).

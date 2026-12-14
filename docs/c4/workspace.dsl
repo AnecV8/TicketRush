@@ -3,7 +3,7 @@ workspace "TicketRush" {
     acheteur = person "Acheteur" "Achète des billets lors des mises en vente"
     organisateur = person "Organisateur" "Suit ses ventes en temps réel"
     ticketrush = softwareSystem "TicketRush" "Billetterie à forte affluence" {
-      frontend = container "Application web" "Parcours acheteur et tableau de bord de l'organisateur" "React, Vite" "Navigateur"
+      frontend = container "Application web" "Parcours acheteur et tableau de bord de l'organisateur" "React, Vite, servie par nginx" "Navigateur"
       passerelle = container "Passerelle d'API" "Seul point d'entrée HTTP : vérifie le jeton d'accès et le jeton d'admission, puis route vers les services (ADR 0006)" "Java, Spring Boot"
       catalogue = container "Catalogue" "Spectacles, salles et places, lectures mises en cache (ADR 0011)" "Java, Spring Boot"
       fileAttente = container "File d'attente" "Donne une position à chaque acheteur, l'admet au débit fixé et signe son jeton d'admission" "Java, Spring Boot" {
@@ -37,7 +37,7 @@ workspace "TicketRush" {
     acheteur -> frontend "Rejoint la file, réserve, paie" "HTTPS"
     organisateur -> frontend "Consulte le tableau de bord" "HTTPS"
     frontend -> keycloak "Connecte l'utilisateur" "OIDC"
-    frontend -> passerelle "Appelle l'API avec le jeton" "HTTPS, JSON"
+    frontend -> passerelle "Appelle l'API avec le jeton, par sa propre origine (ADR 0012)" "HTTPS, JSON"
     passerelle -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     catalogue -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
     fileAttente -> keycloak "Récupère les clés de vérification des jetons" "HTTPS"
