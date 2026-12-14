@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { appelerApi } from '../api/client.js';
 
 // Vérifie de bout en bout l'appel à la passerelle (lecture publique du catalogue).
@@ -20,7 +21,9 @@ export default function Accueil() {
       <ul>
         {spectacles?.map((s) => (
           <li key={s.id}>
-            <strong>{s.titre}</strong> — {s.lieu}, le {new Date(s.debut).toLocaleString('fr-FR')}
+            <strong>{s.titre}</strong> — {s.lieu}, le {new Date(s.debut).toLocaleString('fr-FR')}.
+            {' '}Vente le {new Date(s.ouvertureVente).toLocaleString('fr-FR')} :{' '}
+            <Link to={`/ventes/${s.id}/file`} state={{ titre: s.titre }}>file d'attente</Link>
           </li>
         ))}
       </ul>
