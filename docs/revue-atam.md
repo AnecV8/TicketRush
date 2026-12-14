@@ -2,8 +2,8 @@
 
 | Champ         | Valeur                                                                                                      |
 |---------------|-------------------------------------------------------------------------------------------------------------|
-| Date          | Du 14/12/2026 au À REMPLIR                                                                                  |
-| Participantes | Mariam (analyse et compte rendu), Basma (accès), Sihem (vente)                                              |
+| Date          | 14/12/2026                                                                                                  |
+| Participantes | Mariam (analyse et compte rendu), Basma (accès), Siham (vente)                                              |
 | Version revue | `main` au commit `d184807`                                                                                  |
 | Méthode       | ATAM allégée, menée par écrit : analyse préparée par Mariam, puis relue et complétée par chacune dans la PR |
 
@@ -41,12 +41,14 @@ Vocabulaire ATAM :
 
 ## Analyse des scénarios
 
-Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une ligne marquée « à confirmer » n'est gardée que si sa responsable la valide.
+Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 
 ### Q1 — Zéro survente (H,H)
 
 - **Approches** : contrôle d'admission devant la vente (ADR 0005, ADR 0010).
-- **Risque** : aucun ADR ne fixe encore la cohérence du stock (verrou, compteur atomique ou contrainte unique), et le service de réservation n'est pas dans `src/`. Le scénario le plus important repose sur une décision qui n'est pas prise. À confirmer : date de l'ADR de Sihem.
+- **Approches** (ajoutées par Siham) : stock des places uniquement dans PostgreSQL, bloqué par une mise à jour conditionnelle `LIBRE → BLOQUEE` en une transaction, tout ou rien ; la table des billets, avec la place en clé primaire, est une seconde barrière ([ADR 0013](adr/0013-coherence-stock.md)).
+- **Non-risque** : preuve SQL de concurrence, 50 000 acheteurs sur 5 000 places : 0 place vendue deux fois, 0 interblocage ([section 10](arc42/10-qualite.md)).
+- **Risque restant** : le test k6 de bout en bout n'est pas encore lancé sur la pile complète, et aucun test de la CI ne protège la requête de blocage (dette D19).
 - **Point de sensibilité** : N, le débit d'admission (ADR 0010, risque R3).
 
 ### Q2 — Latence de réservation au pic (H,H)
@@ -54,13 +56,13 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une lign
 - **Compromis Q2 / Q6** : taille et attente des lots de l'analytique (ADR 0007). Des lots plus gros soulagent PostgreSQL, donc la réservation, mais retardent l'affichage.
 - **Compromis Q2 / Q4** : N. Trop haut, la réservation sature ; trop bas, l'attente s'allonge et des places restent invendues (ADR 0010).
 - **Risques** : R4 et D11 (agrégats de l'analytique dans l'instance PostgreSQL de la réservation), R1 (un seul poste).
-- **Non mesuré** : pas de réservation, donc pas de p95. À confirmer : la capacité visée par Sihem pour fixer N.
+- **Non mesuré** : le test k6 de Q1 mesure aussi le p95 de la réservation. N sera fixé d'après ce résultat (R3, action V7).
 
 ### Q3 — Panne du prestataire de paiement (H,H)
 
-- **Approches prévues** : saga avec compensations et boîte d'envoi (ADR 0005, conséquences).
-- **Risque** : l'ADR de la saga et le prestataire simulé n'existent pas encore. À confirmer par Sihem.
-- **Non-risque partiel** : la boîte d'envoi du catalogue (ADR 0009) montre le pattern ; la réservation pourra le reprendre.
+- **Approches** : saga orchestrée par la réservation, prestataire appelé hors transaction avec une clé d'idempotence, délais et disjoncteur, boîte d'envoi ([ADR 0014](adr/0014-saga-paiement.md)) ; prestataire simulé instable (`src/paiement-simule`).
+- **Non-risque partiel** : couvert par les tests de la saga (prestataire indisponible, paiement refusé, aucun double débit), pas encore en charge.
+- **Risque** : D18, un paiement accepté après l'expiration de la réservation n'est ni confirmé ni remboursé.
 
 ### Q4 — 50 000 arrivées en une minute (H,M), mesuré ❌
 
@@ -79,7 +81,8 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une lign
 
 - **Approches** : passerelle sans état, plusieurs instances de réservation (ADR 0004, ADR 0008).
 - **Risques** : R8 (démarrage de la JVM au-delà de 30 s) ; action A7 du [post-mortem](post-mortem/2026-12-13-panne-catalogue.md) : un service qui accepte la connexion puis ne répond plus bloque encore la passerelle (pas de délai de lecture, à cause du flux SSE).
-- **Non mesuré** : dépend du service de réservation.
+- **Approche confirmée par Siham** : les réservations d'une instance arrêtée sont reprises par l'expiration des autres, avec un verrou optimiste ([ADR 0014](adr/0014-saga-paiement.md)).
+- **Non mesuré** : il faut deux instances de la réservation derrière la passerelle (action V9).
 
 ### Q8 — Diagnostic d'une panne (H,M), mesuré ✅
 
@@ -97,22 +100,26 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie. Une lign
 
 ## Thèmes de risque
 
-Validés par Basma, à confirmer par Sihem :
+Validés par Basma et Siham :
 
-1. **La vente n'est pas encore construite.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposent sur le service de réservation et sur des ADR à écrire (cohérence du stock, saga). Leurs risques ne peuvent pas encore être mesurés.
+1. **La vente n'était pas construite au début de la revue.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposaient sur des ADR à écrire. En partie levé pendant la revue : le service et les ADR 0013, 0014 et 0015 existent, mais Q2, Q3 en charge et Q7 restent à mesurer.
 2. **La passerelle concentre les risques.** Goulot du pic (Q4 ❌), elle a propagé la panne d'un service (Q8) et reste sans délai de lecture (A7). Toute requête de l'application web y passe aussi (ADR 0012).
 3. **Un seul poste et des composants à une seule instance.** Redpanda, PostgreSQL, Redis, Keycloak (R5, R11, R12, R15) ; les mesures de charge mesurent surtout le poste (R1).
 
 ## Déroulement
 
-Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'analyse à partir du dépôt ; Basma et Sihem ont relu les scénarios de leur partie dans la pull request, en validant, corrigeant ou complétant chaque point. Leurs remarques sont reprises ci-dessus. Le service de réservation n'étant pas encore commencé, ses scénarios (Q1, Q2, Q3, Q7) sont analysés sur les décisions déjà écrites, et ce qui manque est noté comme risque.
+Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'analyse à partir du dépôt ; Basma et Siham ont relu les scénarios de leur partie dans la pull request, en validant, corrigeant ou complétant chaque point. Leurs remarques sont reprises ci-dessus. Le service de réservation n'était pas commencé au début de la revue : ses scénarios (Q1, Q2, Q3, Q7) ont d'abord été analysés sur les décisions déjà écrites. Siham les a complétés avec ses ADR et son service, livrés le même jour (#73).
 
 ## Décisions et actions
 
-| #  | Décision ou action                                                                                                                  | Responsable | Échéance   | Suivi           |
-|----|-------------------------------------------------------------------------------------------------------------------------------------|-------------|------------|-----------------|
-| V1 | ADR 0001, 0002, 0003 et 0007 passent à « Accepté »                                                                                  | Mariam      | 14/12/2026 | Fait (cette PR) |
-| V2 | ADR 0005, 0006, 0008, 0009, 0010 et 0012 passent à « Accepté »                                                                      | Basma       | 14/12/2026 | Fait (cette PR) |
-| V3 | ADR 0011 révisé (CQRS du catalogue, #60) et passé à « Accepté »                                                                     | Basma       | 14/12/2026 | Fait (#60)      |
-| V4 | ADR 0004 reste « Proposé » jusqu'à la confirmation du découpage de la vente par Sihem                                               | Sihem       | À REMPLIR  | À faire         |
-| V5 | ADR de la cohérence du stock (Q1) et de la saga (Q3)                                                                                | Sihem       | À REMPLIR  | À faire         |
+| #  | Décision ou action                                                                                    | Responsable        | Échéance       | Suivi                |
+|----|-------------------------------------------------------------------------------------------------------|--------------------|----------------|----------------------|
+| V1 | ADR 0001, 0002, 0003 et 0007 passent à « Accepté »                                                    | Mariam             | 14/12/2026     | Fait (cette PR)      |
+| V2 | ADR 0005, 0006, 0008, 0009, 0010 et 0012 passent à « Accepté »                                        | Basma              | 14/12/2026     | Fait (cette PR)      |
+| V3 | ADR 0011 révisé (CQRS du catalogue, #60) et passé à « Accepté »                                       | Basma              | 14/12/2026     | Fait (#60)           |
+| V4 | Découpage de la vente confirmé : ADR 0004 passé à « Accepté », sa ligne Réservation corrigée (#73)    | Siham              | 14/12/2026     | Fait (cette PR, #73) |
+| V5 | ADR 0013 (cohérence du stock), ADR 0014 (saga de paiement) et ADR 0015 (communication)                | Siham              | 14/12/2026     | Fait (#73)           |
+| V6 | Lancer le test k6 de Q1 sur la pile complète : zéro survente et p95 de la réservation (Q2)            | Mariam             | Avant le rendu | À faire              |
+| V7 | Fixer N, le débit d'admission, d'après le p95 de la réservation mesuré en V6 (R3)                     | Basma, avec Siham  | Après V6       | À faire              |
+| V8 | Mesurer Q3 en charge : prestataire arrêté pendant la vente, 0 place perdue ni vendue deux fois        | Siham, avec Mariam | Avant le rendu | À faire              |
+| V9 | Mesurer Q7 : deux instances de la réservation, une arrêtée pendant la vente, reprise en moins de 30 s | Mariam, avec Siham | Avant le rendu | À faire              |
