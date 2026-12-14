@@ -129,8 +129,8 @@ Ces scénarios attendent le service de réservation. Ils seront ajoutés ici, av
 
 | Scénario | Test prévu                                                                                                   | Responsable    |
 |----------|--------------------------------------------------------------------------------------------------------------|----------------|
-| Q1       | k6 : 50 000 acheteurs sur 5 000 places, puis contrôle en base : 0 place vendue deux fois, au plus 5 000 billets | Sihem          |
-| Q2       | Seuils k6 sur la réservation des acheteurs admis : p95 < 1 s, moins de 1 % d'erreurs                          | Sihem          |
-| Q3       | Prestataire de paiement simulé en panne pendant la vente : 0 place perdue ni vendue deux fois                  | Sihem          |
-| Q7       | Une instance de réservation tuée pendant la vente : reprise en moins de 30 s, aucune réservation confirmée perdue | Mariam, avec Sihem |
+| Q1       | k6 : 50 000 acheteurs sur 5 000 places, puis contrôle en base : 0 place vendue deux fois, au plus 5 000 billets | Siham          |
+| Q2       | Seuils k6 sur la réservation des acheteurs admis : p95 < 1 s, moins de 1 % d'erreurs                          | Siham          |
+| Q3       | Prestataire de paiement simulé en panne pendant la vente : 0 place perdue ni vendue deux fois                  | Siham          |
+| Q7       | Une instance de réservation tuée pendant la vente : reprise en moins de 30 s, aucune réservation confirmée perdue | Mariam, avec Siham |
 | Q6       | Remesuré de bout en bout, avec les ventes confirmées par la réservation (outbox comprise)                     | Mariam         |

@@ -5,6 +5,7 @@ import Accueil from './pages/Accueil.jsx';
 import FicheSpectacle from './pages/FicheSpectacle.jsx';
 import FileAttente from './pages/FileAttente.jsx';
 import MesVentes from './pages/MesVentes.jsx';
+import Reservation from './pages/Reservation.jsx';
 import TableauDeBord from './pages/TableauDeBord.jsx';
 
 // Chaque écran a sa route : on ajoute la sienne ici (file d'attente, réservation, tableau de bord organisateur).
@@ -32,6 +33,10 @@ export default function App() {
           <Route
             path="/ventes/:spectacleId/file"
             element={<ExigeRole role="acheteur"><FileAttente /></ExigeRole>}
+          />
+          <Route
+            path="/ventes/:spectacleId/reservation"
+            element={<ExigeRole role="acheteur"><Reservation /></ExigeRole>}
           />
           <Route path="/organisateur" element={<ExigeRole role="organisateur"><MesVentes /></ExigeRole>} />
           <Route

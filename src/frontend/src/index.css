@@ -20,3 +20,9 @@ td.barre span { display: block; height: 0.8rem; background: #1a1a1a; }
 .spectacles li { margin-bottom: 0.75rem; }
 .artiste { font-size: 1.2rem; margin-top: -0.5rem; }
 .bouton { display: inline-block; padding: 0.5rem 1rem; background: #1a1a1a; color: #fff; text-decoration: none; border-radius: 4px; }
+.plan { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+.siege { width: 2.5rem; height: 2.5rem; border: 1px solid #1a1a1a; border-radius: 4px; background: #fff; }
+.siege.choisi { background: #1b7f3b; color: #fff; border-color: #1b7f3b; }
+.siege:disabled { background: #ddd; color: #999; border-color: #ddd; cursor: not-allowed; }
+button.bouton { border: none; }
+button.bouton:disabled { opacity: 0.5; cursor: not-allowed; }

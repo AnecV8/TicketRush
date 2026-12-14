@@ -34,7 +34,7 @@ Comptes de test du realm : `acheteur1` et `organisateur1`, mot de passe identiqu
 | `/`                                      | Spectacles à venir et recherche par date, lieu et artiste (critères dans l'adresse : `/?lieu=paris`)               |
 | `/spectacles/{spectacleId}`              | Fiche d'un spectacle : artiste, salle, date, plan de salle (catégories, prix, places), lien vers la file d'attente |
 | `/ventes/{spectacleId}/file`             | File d'attente (rôle `acheteur`) : entrée, position et attente estimée, puis lien vers la réservation              |
-| `/ventes/{spectacleId}/reservation`      | Réservation (écran de Sihem, à venir)                                                                              |
+| `/ventes/{spectacleId}/reservation`      | Réservation : choisir 1 à 4 places, les bloquer 5 min, payer (acheteur admis, ADR 0013, ADR 0014)                  |
 | `/organisateur`                          | Mes ventes (rôle `organisateur`) : ses spectacles seulement, lus dans l'analytique                                 |
 | `/organisateur/spectacles/{spectacleId}` | Tableau de bord en direct (rôle `organisateur`) : ventes, catégories, file d'attente, dernières minutes (ADR 0007) |
 

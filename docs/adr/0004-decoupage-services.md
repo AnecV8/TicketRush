@@ -21,7 +21,7 @@ Une passerelle d'API est le seul point d'entrée HTTP, et Keycloak gère l'ident
 |-------------------------|-------------------------------|---------------------------|-----------------------------------------------------------------------|-------------|
 | Catalogue               | `catalogue`                   | `catalogue.evenements`    | Spectacles, salles et places (PostgreSQL)                             | Basma       |
 | File d'attente          | `file-attente`                | `file-attente.evenements` | Ordre d'arrivée et positions (Redis)                                  | Basma       |
-| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations et outbox (PostgreSQL), blocages de places (Redis)       | Sihem       |
+| Réservation et paiement | `reservation`                 | `reservation.evenements`  | Réservations, stock de places et outbox (PostgreSQL, [ADR 0013](0013-coherence-stock.md))       | Siham       |
 | Analytique temps réel   | `analytique`                  | Aucun, consommateur seul  | Agrégats des ventes, stockage choisi par l'ADR « Traitement de flux » | Mariam      |
 | —                       | `passerelle`                  | Aucun                     | Aucune                                                                | Basma       |
 

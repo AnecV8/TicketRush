@@ -1,0 +1,11 @@
+{
+    "id": "7e2f4a1b-9c3d-4e5f-8a6b-1c2d3e4f5a6b",
+    "type": "StockEpuise",
+    "version": 1,
+    "source": "reservation",
+    "time": "2026-12-16T18:04:12.345Z",
+    "data": {
+        "spectacleId": "a3c9e8f1-2b4d-4e6f-8a1b-3c5d7e9f1a2b",
+        "placesVendues": 5000
+    }
+}

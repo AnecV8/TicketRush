@@ -1,5 +1,39 @@
 # Tests de charge (k6)
 
+## Q1 et Q2 : zéro survente au pic de la vente
+
+[`q1-zero-survente.js`](q1-zero-survente.js) simule 50 000 acheteurs qui tentent d'acheter 5 000 places : chacun en choisit 1 ou 2 au hasard parmi toutes, donc beaucoup se disputent les mêmes. S'il les obtient (201), il paie ; sinon (409), il abandonne. Mesures attendues ([section 10](../docs/arc42/10-qualite.md)) : p95 de la réservation < 1 s (Q2), puis, en base, 0 place vendue deux fois et billets ≤ 5 000 (Q1).
+
+La file d'attente est contournée exprès : [`preparer-q1.mjs`](preparer-q1.mjs) fabrique un jeton d'admission par acheteur avec la clé de test de la file (dette D16). Q1 mesure la réservation sous la pire charge, pas le débit d'admission (ADR 0010).
+
+```powershell
+node load-tests/generer-jetons.mjs preparer
+docker compose -f docker-compose.yml -f docker-compose.charge.yml up -d --build --wait
+node load-tests/generer-jetons.mjs 50000
+node load-tests/preparer-q1.mjs
+docker run --rm --network ticketrush_default -v "${PWD}/load-tests:/scripts" -w /scripts `
+  -e CIBLE=http://passerelle:8080 grafana/k6 run q1-zero-survente.js
+Get-Content load-tests/verifier-q1.sql | docker exec -i ticketrush-postgres-1 psql -U ticketrush -d ticketrush
+```
+
+`-e PAR_SECONDE=200` change le débit (500 tentatives par seconde par défaut), `-e CIBLE=http://reservation:8080` vise la réservation sans la passerelle (la passerelle sature vers 8 000 arrivées par minute, voir Q4). La dernière ligne de [`verifier-q1.sql`](verifier-q1.sql) affiche `ZERO SURVENTE : OK` ou `SURVENTE DETECTEE : ECHEC`.
+
+### Essai rapide d'une vente, à la main
+
+[`essai-vente.mjs`](essai-vente.mjs) programme une vente de 10 places, réserve 2 places avec `acheteur1`, paie, puis vérifie qu'une place vendue est refusée (409) et qu'une réservation sans jeton d'admission l'est aussi (403). Pile lancée normalement (`docker compose up -d --build --wait`), puis `node load-tests/essai-vente.mjs`.
+
+### Preuve SQL, sans Java ni Docker
+
+[`preuve-sql-survente.py`](preuve-sql-survente.py) rejoue directement les requêtes de `StockJdbc` sur un PostgreSQL 16, avec des connexions concurrentes : blocage, paiement accepté (vente et billet) ou refusé (libération).
+
+**Résultat (14/12/2026, PostgreSQL 16 local)** :
+
+| Acheteurs | Places | Connexions | Places vendues | Vendues deux fois | Interblocages |
+|-----------|--------|------------|----------------|-------------------|---------------|
+| 3 000     | 50     | 100        | 50 (épuisé, `StockEpuise` marqué 1 fois) | 0 | 0 |
+| 5 000     | 500    | 64         | 482            | 0                 | 0             |
+| 50 000    | 5 000  | 120        | 4 821          | 0                 | 0             |
+
 ## Q4 : pic d'arrivées dans la file d'attente
 
 [`q4-pic-file-attente.js`](q4-pic-file-attente.js) simule 50 000 acheteurs qui entrent dans la file d'attente dans la minute qui suit l'ouverture d'une vente, à travers la passerelle. Un acheteur sur cinq recharge sa page. Mesure attendue ([section 10](../docs/arc42/10-qualite.md), Q4) : p95 de l'entrée < 2 s et moins de 1 % d'erreurs.
