@@ -16,7 +16,7 @@ docker run --rm --network ticketrush_default -v "${PWD}/load-tests:/scripts" -w 
 Get-Content load-tests/verifier-q1.sql | docker exec -i ticketrush-postgres-1 psql -U ticketrush -d ticketrush
 ```
 
-`-e PAR_SECONDE=200` change le débit (500 tentatives par seconde par défaut), `-e CIBLE=http://reservation:8080` vise la réservation sans la passerelle (la passerelle sature vers 8 000 arrivées par minute, voir Q4). La dernière ligne de [`verifier-q1.sql`](verifier-q1.sql) affiche `ZERO SURVENTE : OK` ou `SURVENTE DETECTEE : ECHEC`.
+`-e PAR_SECONDE=200` change le débit (50 tentatives par seconde par défaut, le débit d'admission de la file, [ADR 0010](../docs/adr/0010-file-attente.md) ; au-delà, on mesure un pic que la file empêche), `-e CIBLE=http://reservation:8080` vise la réservation sans la passerelle (la passerelle sature vers 8 000 arrivées par minute, voir Q4). La dernière ligne de [`verifier-q1.sql`](verifier-q1.sql) affiche `ZERO SURVENTE : OK` ou `SURVENTE DETECTEE : ECHEC`.
 
 ### Essai rapide d'une vente, à la main
 
