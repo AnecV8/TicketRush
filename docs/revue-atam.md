@@ -57,7 +57,7 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 - **Compromis Q2 / Q6** : taille et attente des lots de l'analytique (ADR 0007). Des lots plus gros soulagent PostgreSQL, donc la réservation, mais retardent l'affichage.
 - **Compromis Q2 / Q4** : N. Trop haut, la réservation sature ; trop bas, l'attente s'allonge et des places restent invendues (ADR 0010).
 - **Risques** : R4 et D11 (agrégats de l'analytique dans l'instance PostgreSQL de la réservation), R1 (un seul poste).
-- **Mesure du 15/12** (action V6) : p95 de 21,6 ms à 50 demandes par seconde. À 200, la passerelle s'arrête et le p95 atteint 29,96 s ([rapport](rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)). N reste à fixer d'après ce résultat (R3, action V7) : à 50, la réservation utilise déjà environ 500 Mo sur 512.
+- **Mesure du 15/12** (action V6) : p95 de 21,6 ms à 50 demandes par seconde. À 200, la passerelle s'arrête et le p95 atteint 29,96 s ([rapport](rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)). Basma garde donc N = 50 (R3, action V7) : Q2 est tenu, mais la réservation utilise déjà environ 500 Mo sur 512.
 
 ### Q3 — Panne du prestataire de paiement (H,H)
 
@@ -83,7 +83,8 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 - **Approches** : passerelle sans état, plusieurs instances de réservation (ADR 0004, ADR 0008).
 - **Risques** : R8 (démarrage de la JVM au-delà de 30 s) ; action A7 du [post-mortem](post-mortem/2026-12-13-panne-catalogue.md) : un service qui accepte la connexion puis ne répond plus bloque encore la passerelle (pas de délai de lecture, à cause du flux SSE).
 - **Approche confirmée par Siham** : les réservations d'une instance arrêtée sont reprises par l'expiration des autres, avec un verrou optimiste ([ADR 0014](adr/0014-saga-paiement.md)).
-- **Non mesuré** : il faut deux instances de la réservation derrière la passerelle (action V9).
+- **Mesure du 15/12** (action V9) : avec deux instances, la vente reprend en 3 s après l'arrêt de l'une d'elles, sans réservation confirmée perdue ([rapport](rapports/charge-et-resilience.md#q7--une-instance-de-réservation-arrêtée-pendant-la-vente)).
+- **Point de sensibilité** (trouvé par la mesure) : la durée pendant laquelle la passerelle garde l'adresse d'un service. À 30 s, la reprise prenait jusqu'à 29 s ; réglée à 5 s.
 
 ### Q8 — Diagnostic d'une panne (H,M), mesuré ✅
 
@@ -103,7 +104,7 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 
 Validés par Basma et Siham :
 
-1. **La vente n'était pas construite au début de la revue.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposaient sur des ADR à écrire. En partie levé pendant la revue : le service et les ADR 0013, 0014 et 0015 existent. Q1, Q2 et Q3 sont mesurés depuis le 15/12 ; Q7 reste à mesurer.
+1. **La vente n'était pas construite au début de la revue.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposaient sur des ADR à écrire. En partie levé pendant la revue : le service et les ADR 0013, 0014 et 0015 existent. Les quatre scénarios sont mesurés depuis le 15/12.
 2. **La passerelle concentre les risques.** Goulot du pic (Q4 ❌), elle a propagé la panne d'un service (Q8) et reste sans délai de lecture (A7). Toute requête de l'application web y passe aussi (ADR 0012).
 3. **Un seul poste et des composants à une seule instance.** Redpanda, PostgreSQL, Redis, Keycloak (R5, R11, R12, R15) ; les mesures de charge mesurent surtout le poste (R1).
 
@@ -121,6 +122,6 @@ Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'
 | V4 | Découpage de la vente confirmé : ADR 0004 passé à « Accepté », sa ligne Réservation corrigée (#73)    | Siham              | 14/12/2026     | Fait (cette PR, #73) |
 | V5 | ADR 0013 (cohérence du stock), ADR 0014 (saga de paiement) et ADR 0015 (communication)                | Siham              | 14/12/2026     | Fait (#73)           |
 | V6 | Lancer le test k6 de Q1 sur la pile complète : zéro survente et p95 de la réservation (Q2)            | Mariam             | Avant le rendu | Fait (15/12/2026)    |
-| V7 | Fixer N, le débit d'admission, d'après le p95 de la réservation mesuré en V6 (R3)                     | Basma, avec Siham  | Après V6       | À faire              |
+| V7 | Fixer N, le débit d'admission, d'après le p95 de la réservation mesuré en V6 (R3)                     | Basma, avec Siham  | Après V6       | Fait (N = 50, #77)   |
 | V8 | Mesurer Q3 en charge : prestataire arrêté pendant la vente, 0 place perdue ni vendue deux fois        | Siham, avec Mariam | Avant le rendu | Fait (15/12/2026)    |
-| V9 | Mesurer Q7 : deux instances de la réservation, une arrêtée pendant la vente, reprise en moins de 30 s | Mariam, avec Siham | Avant le rendu | À faire              |
+| V9 | Mesurer Q7 : deux instances de la réservation, une arrêtée pendant la vente, reprise en moins de 30 s | Mariam, avec Siham | Avant le rendu | Fait (15/12/2026)    |
