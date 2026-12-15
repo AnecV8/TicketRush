@@ -149,6 +149,24 @@ Remplacer `postgres` par `redis` ou `redpanda` selon le composant nommé. Mesur�
 
 **Confirmer** : le courriel « [RESOLVED] » arrive environ 1 min après le redémarrage. Redpanda redémarré, les services reprennent leur lecture là où ils l'avaient laissée ; l'analytique rattrape son retard (Q9).
 
+### Prestataire de paiement muet depuis plus de 30 s
+
+**Ce que ça veut dire** : `paiement-simule` n'a pas répondu au collecteur depuis 30 s. Les acheteurs peuvent encore réserver, mais pas payer : la réservation répond 503 « Paiement momentanément indisponible », et les places restent bloquées pour l'acheteur jusqu'à l'expiration de sa réservation ([ADR 0014](adr/0014-saga-paiement.md)).
+
+**Vérifier** :
+
+```powershell
+docker compose ps -a paiement-simule
+```
+
+**Corriger** :
+
+```powershell
+docker compose start paiement-simule
+```
+
+**Confirmer** : un nouveau paiement répond 200, ou 402 s'il est refusé (10 % des cas par défaut), et le courriel « [RESOLVED] » arrive. Mesuré le 15/12/2026 sur une copie : courriel d'alerte 37 s après l'arrêt, prestataire prêt en 7 s, « [RESOLVED] » 27 s après la commande de redémarrage.
+
 ### Application web injoignable
 
 **Ce que ça veut dire** : l'application web (nginx) ne répond plus en 2xx depuis 20 s, alors qu'elle répondait avant. Les acheteurs ne peuvent plus ouvrir le site ; l'API, elle, peut encore répondre.

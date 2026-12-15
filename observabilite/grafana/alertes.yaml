@@ -256,6 +256,39 @@ groups:
           summary: "{{ $labels.service }} ne répond plus au collecteur depuis {{ humanizeDuration $values.A.Value }} : arrêté ou injoignable"
           description: Vérifier avec docker compose ps -a {{ $labels.service }}, puis docker compose logs {{ $labels.service }}. Les services qui en dépendent restent « healthy » mais échouent.
 
+      # Le prestataire de paiement simulé n'envoie rien : le collecteur interroge /sante toutes les 10 s.
+      # Alerte à part : arrêté, il empêche de payer, mais la réservation des places, la file et le catalogue continuent (Q3).
+      - uid: ticketrush-paiement-muet
+        title: Prestataire de paiement muet depuis plus de 30 s
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                time() - max(max_over_time(timestamp(httpcheck_status{http_url="http://paiement-simule:8080/sante", http_status_class="2xx", http_status_code="200"})[30m:10s]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          slo: disponibilite
+          gravite: critique
+          service: paiement-simule
+        annotations:
+          summary: "Le prestataire de paiement ne répond plus au collecteur depuis {{ humanizeDuration $values.A.Value }} : les acheteurs ne peuvent plus payer"
+          description: Vérifier avec docker compose ps -a paiement-simule, puis docker compose logs paiement-simule.
+
 # Point de contact : tous les courriels d'alerte vont à la même adresse, lue dans Mailpit (H7).
 contactPoints:
   - orgId: 1
