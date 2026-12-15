@@ -2,13 +2,13 @@
 
 Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](../arc42/10-qualite.md) : ce qui a été mesuré, comment, avec quel résultat, et les défauts que ces tests ont fait trouver. Chaque résultat renvoie à sa source, où la méthode est détaillée.
 
-**État au 15/12/2026** : la preuve de cohérence demandée par le sujet (50 000 acheteurs sur 5 000 places, aucune survente) est faite de bout en bout, avec la latence de réservation (Q2) et la panne du prestataire de paiement (Q3). Restent Q7 et une nouvelle mesure de Q6 : voir [À mesurer](#à-mesurer).
+**État au 15/12/2026** : la preuve de cohérence demandée par le sujet (50 000 acheteurs sur 5 000 places, aucune survente) est faite de bout en bout, avec la latence de réservation (Q2), la panne du prestataire de paiement (Q3) et l'arrêt d'une instance de réservation (Q7). Reste une nouvelle mesure de Q6 : voir [À mesurer](#à-mesurer).
 
 ## Environnement de mesure
 
 | Élément       | Valeur                                                                                                                                                                                                                         |
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Poste         | Deux postes Windows différents, avec Docker Desktop et 8 Go de mémoire : celui de Basma (6 cœurs, partagé avec un autre projet) pour la première mesure de Q4 (12/12), celui de Mariam (8 processeurs) pour la seconde (14/12) et pour Q1, Q2 et Q3 (14 et 15/12) |
+| Poste         | Deux postes Windows différents, avec Docker Desktop et 8 Go de mémoire : celui de Basma (6 cœurs, partagé avec un autre projet) pour la première mesure de Q4 (12/12), celui de Mariam (8 processeurs) pour la seconde (14/12) et pour Q1, Q2, Q3 et Q7 (14 et 15/12) |
 | Pile          | Toute la pile de `docker-compose.yml` sur le poste de mesure ; chaque service Java limité à 512 Mo (contrainte T2, ADR 0003)                                                                                                   |
 | Générateur    | k6, lancé dans le réseau Docker du projet ([`load-tests/`](../../load-tests/README.md))                                                                                                                                        |
 | Observation   | Métriques, traces et journaux dans Grafana (ADR 0002), alertes de la [section 8](../arc42/08-concepts-transverses.md#alertes)                                                                                                  |
@@ -28,7 +28,7 @@ Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](.
 | Q1       | Cohérence  | 0 place vendue deux fois, 50 000 acheteurs, 5 000 places              | 4 990 places vendues, 4 990 billets, 0 survente (15/12)                | ✅    |
 | Q2       | Charge     | Réservation : p95 < 1 s                                               | p95 de 21,6 ms à 50 demandes/s, 0 erreur serveur (15/12)               | ✅    |
 | Q3       | Résilience | Prestataire de paiement en panne : 0 place perdue ni vendue deux fois | Arrêt de 62 s : 0 place perdue, 0 survente, ventes reprises (15/12)    | ✅    |
-| Q7       | Résilience | Instance de réservation arrêtée : reprise en moins de 30 s            | À mesurer (réservation)                                                | —    |
+| Q7       | Résilience | Instance de réservation arrêtée : reprise en moins de 30 s            | Reprise en 3 s, aucune vente confirmée perdue (15/12)                  | ✅    |
 
 ## Tests de charge
 
@@ -116,6 +116,22 @@ Même test que Q1, avec une vente neuve et 30 000 acheteurs (15/12). `paiement-s
 - **Limite** : dans le test, un acheteur qui reçoit 503 ne réessaie pas. Un vrai acheteur peut réessayer pendant 5 min sans perdre ses places.
 - Alerte « Prestataire de paiement muet » ([PR #76](https://github.com/AnecV8/TicketRush/pull/76)), mesurée à part : courriel 37 s après l'arrêt.
 
+### Q7 : une instance de réservation arrêtée pendant la vente
+
+Deux instances derrière la passerelle (`docker compose up -d --wait --scale reservation=2`), même vente que pour Q1 à 50 demandes par seconde (15/12). Environ 35 s après le début, l'instance qui reçoit le plus de trafic est tuée (`docker kill`) et n'est pas relancée.
+
+| Passerelle                                | Ventes | Réservation de nouveau possible | Réservations refusées (502) | Arrêt au pire moment (trafic léger) |
+|-------------------------------------------|--------|---------------------------------|-----------------------------|-------------------------------------|
+| Avant : adresse gardée 30 s               | 4      | Après 6 à 24 s                  | 292 à 1 166                 | 28,4 à 28,9 s (3 essais)            |
+| Après correction : adresse gardée 5 s     | 2      | Après 3 s                       | 165 et 173                  | 3,5 à 4,2 s (5 essais) ✅            |
+
+- **Cause** : les deux instances ont la même adresse, `reservation`. Java garde 30 s l'instance trouvée : la passerelle continuait d'appeler l'instance arrêtée alors que l'autre fonctionnait. La durée dépendait du moment de l'arrêt, et le pire cas touchait la limite de 30 s.
+- **Correction** : `-Dsun.net.inetaddr.ttl=5` dans le [`Dockerfile` de la passerelle](../../src/passerelle/Dockerfile). Le p95 de la réservation avant l'arrêt ne change pas (36 et 38 ms avec 5 s, 33 à 101 ms avec 30 s, services déjà chauds).
+- **Aucune réservation confirmée perdue** : chaque paiement accepté par le service se retrouve confirmé en base, et 0 place est vendue deux fois.
+- **Paiements coupés par l'arrêt** : ils restent en `PAIEMENT_EN_COURS`, puis l'autre instance les fait expirer et remet leurs places en vente ([ADR 0014](../adr/0014-saga-paiement.md)).
+- **Limites** : la passerelle ne réessaie pas, donc un acheteur reçoit une erreur 502 pendant ces quelques secondes et doit recommencer. Elle ne répartit pas non plus le trafic : une instance en reçoit presque tout à la fois. La seconde sert de secours, elle ne double pas la capacité.
+- **Démarrage à froid** : les ventes lancées juste après un redémarrage des services sont lentes (p95 de la réservation jusqu'à 17,4 s, poste saturé) et ne sont pas comptées dans la comparaison des p95.
+
 ### Q8 : un service arrêté pendant la vente
 
 18 requêtes par seconde envoyées à la passerelle (catalogue et file d'attente), puis le catalogue tué pendant 72 s.
@@ -167,12 +183,12 @@ Un démarrage à froid de toute la pile n'envoie aucun courriel. Procédure : [r
 | Panne de PostgreSQL, 14/12 | Composant arrêté nommé par aucune alerte ; 5xx du catalogue signalées après 73 s seulement                                 | Alerte « Composant d'infrastructure muet » sur PostgreSQL, Redis et Redpanda : courriel en 31 à 46 s                                            |
 | Q1, premier essai, 14/12   | Docker arrêté après 22 s : le script k6 recopiait tout son fichier de données à chaque lecture (cause probable)            | Une entrée par place et par jeton ([#74](https://github.com/AnecV8/TicketRush/issues/74), [PR #75](https://github.com/AnecV8/TicketRush/pull/75)) |
 | Q1, deuxième essai, 14/12  | 260 paiements sur 4 705 inattendus : clé d'idempotence réutilisée d'une vente à l'autre par le script (cause probable)     | Clé propre à chaque vente (PR #75) : 0 paiement inattendu le 15/12 sur deux ventes avec les mêmes comptes                                       |
+| Q7, 15/12                  | La passerelle appelait jusqu'à 29 s une instance de réservation arrêtée, alors qu'une autre fonctionnait                   | Adresse des services gardée 5 s au lieu de 30 s : reprise en 3 à 4 s                                                                            |
 
 ## À mesurer
 
-Ces scénarios seront ajoutés ici, avec la même présentation.
+Ce scénario sera ajouté ici, avec la même présentation.
 
 | Scénario | Test prévu                                                                                                   | Responsable    |
 |----------|--------------------------------------------------------------------------------------------------------------|----------------|
-| Q7       | Une instance de réservation tuée pendant la vente : reprise en moins de 30 s, aucune réservation confirmée perdue | Mariam, avec Siham |
 | Q6       | Remesuré de bout en bout, avec les ventes confirmées par la réservation (outbox comprise)                     | Mariam         |

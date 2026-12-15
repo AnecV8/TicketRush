@@ -110,7 +110,7 @@ Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés d
 - **Environnement** : vente en cours
 - **Réponse** : le trafic bascule sur les instances restantes ; les réservations en cours sont reprises ou expirent proprement
 - **Mesure** : la vente reprend en moins de 30 s, aucune réservation confirmée perdue
-- **Résultat mesuré** : pas encore mesuré au 14/12/2026 : il faut deux instances de la réservation derrière la passerelle. Les réservations d'une instance arrêtée sont reprises par l'expiration des autres ([ADR 0014](../adr/0014-saga-paiement.md)) ; le temps de reprise reste à mesurer (risque R8).
+- **Résultat mesuré** : le 15/12/2026, avec deux instances et 50 demandes par seconde, la vente reprend **3 s** après l'arrêt brutal de l'une d'elles (3,5 à 4,2 s au pire moment), aucune réservation confirmée perdue ✅. Avant correction, la passerelle gardait 30 s l'adresse de l'instance arrêtée : jusqu'à 29 s. Les paiements coupés expirent et leurs places sont remises en vente ([ADR 0014](../adr/0014-saga-paiement.md)). Détail : [rapport](../rapports/charge-et-resilience.md#q7--une-instance-de-réservation-arrêtée-pendant-la-vente).
 
 ### Q8 — Diagnostic d'une panne
 - **Source** : comité, pendant la soutenance
