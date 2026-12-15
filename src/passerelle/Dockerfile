@@ -15,7 +15,9 @@ COPY --from=build /build/target/app.jar app.jar
 USER app
 
 # L'agent instrumente HTTP, JDBC et Kafka sans code ; il lit les variables OTEL_* (section 8).
-ENV JAVA_TOOL_OPTIONS="-javaagent:/app/opentelemetry-javaagent.jar -XX:MaxRAMPercentage=75"
+# Java garde 30 s l'adresse d'un service : une instance arrêtée recevait encore les requêtes pendant ce temps.
+# Avec 5 s, la passerelle bascule vite sur l'instance restante (mesure de Q7, docs/rapports/charge-et-resilience.md).
+ENV JAVA_TOOL_OPTIONS="-javaagent:/app/opentelemetry-javaagent.jar -XX:MaxRAMPercentage=75 -Dsun.net.inetaddr.ttl=5"
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
