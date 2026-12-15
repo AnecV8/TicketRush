@@ -2,13 +2,13 @@
 
 Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](../arc42/10-qualite.md) : ce qui a été mesuré, comment, avec quel résultat, et les défauts que ces tests ont fait trouver. Chaque résultat renvoie à sa source, où la méthode est détaillée.
 
-**État au 14/12/2026** : la réservation et le paiement ne sont pas encore construits. Les scénarios qui en dépendent (Q1, Q2, Q3 et Q7), dont la preuve de cohérence demandée par le sujet (50 000 acheteurs sur 5 000 places, aucune survente), restent à mesurer : voir [À mesurer](#à-mesurer-réservation-et-paiement).
+**État au 15/12/2026** : la preuve de cohérence demandée par le sujet (50 000 acheteurs sur 5 000 places, aucune survente) est faite de bout en bout, avec la latence de réservation (Q2) et la panne du prestataire de paiement (Q3). Restent Q7 et une nouvelle mesure de Q6 : voir [À mesurer](#à-mesurer).
 
 ## Environnement de mesure
 
 | Élément       | Valeur                                                                                                                                                                                                                         |
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Poste         | Deux postes Windows différents, avec Docker Desktop et 8 Go de mémoire : celui de Basma (6 cœurs, partagé avec un autre projet) pour la première mesure de Q4 (12/12), celui de Mariam (8 processeurs) pour la seconde (14/12) |
+| Poste         | Deux postes Windows différents, avec Docker Desktop et 8 Go de mémoire : celui de Basma (6 cœurs, partagé avec un autre projet) pour la première mesure de Q4 (12/12), celui de Mariam (8 processeurs) pour la seconde (14/12) et pour Q1, Q2 et Q3 (14 et 15/12) |
 | Pile          | Toute la pile de `docker-compose.yml` sur le poste de mesure ; chaque service Java limité à 512 Mo (contrainte T2, ADR 0003)                                                                                                   |
 | Générateur    | k6, lancé dans le réseau Docker du projet ([`load-tests/`](../../load-tests/README.md))                                                                                                                                        |
 | Observation   | Métriques, traces et journaux dans Grafana (ADR 0002), alertes de la [section 8](../arc42/08-concepts-transverses.md#alertes)                                                                                                  |
@@ -25,12 +25,40 @@ Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](.
 | Q14      | Charge     | Lecture du catalogue : p95 < 300 ms                                   | Vérifié en CI à 50 lectures par seconde (régression seulement)         | ✅    |
 | Q8       | Résilience | Service en cause nommé en moins de 1 min                              | Catalogue tué : nommé à 43 s ; PostgreSQL, Redis, Redpanda : 31 à 46 s | ✅    |
 | Q9       | Résilience | Retard rattrapé, compteurs exacts, aucun doublon                      | Retard de 2 400 messages revenu à 0 en moins de 1 min, agrégats exacts | ✅    |
-| Q1       | Cohérence  | 0 place vendue deux fois, 50 000 acheteurs, 5 000 places              | À mesurer (réservation)                                                | —    |
-| Q2       | Charge     | Réservation : p95 < 1 s                                               | À mesurer (réservation)                                                | —    |
-| Q3       | Résilience | Prestataire de paiement en panne : 0 place perdue ni vendue deux fois | À mesurer (paiement)                                                   | —    |
+| Q1       | Cohérence  | 0 place vendue deux fois, 50 000 acheteurs, 5 000 places              | 4 990 places vendues, 4 990 billets, 0 survente (15/12)                | ✅    |
+| Q2       | Charge     | Réservation : p95 < 1 s                                               | p95 de 21,6 ms à 50 demandes/s, 0 erreur serveur (15/12)               | ✅    |
+| Q3       | Résilience | Prestataire de paiement en panne : 0 place perdue ni vendue deux fois | Arrêt de 62 s : 0 place perdue, 0 survente, ventes reprises (15/12)    | ✅    |
 | Q7       | Résilience | Instance de réservation arrêtée : reprise en moins de 30 s            | À mesurer (réservation)                                                | —    |
 
 ## Tests de charge
+
+### Q1 et Q2 : zéro survente et latence de réservation
+
+[`q1-zero-survente.js`](../../load-tests/q1-zero-survente.js) simule 50 000 acheteurs, chacun avec son compte et son jeton d'admission, sur une vente neuve de 5 000 places, à travers la passerelle. Chacun demande 1 ou 2 places au hasard : beaucoup veulent les mêmes. S'il les obtient, il paie ; sinon, il abandonne ou, une fois sur dix, réessaie avec une autre place. Les demandes arrivent à 50 par seconde, le débit d'admission de la file ([ADR 0010](../adr/0010-file-attente.md)), pendant 17 min.
+
+| Mesure (15/12)                                  | Attendu                   | Résultat                                  |
+|-------------------------------------------------|---------------------------|-------------------------------------------|
+| Places vendues deux fois                        | 0                         | 0 ✅                                       |
+| Billets émis                                    | Au plus 5 000             | 4 990, pour 4 990 places vendues ✅        |
+| p95 de la réservation                           | < 1 s                     | 21,6 ms (p99 de 450 ms, maximum 4,06 s) ✅ |
+| Erreurs serveur sur la réservation              | < 1 %                     | 0 ✅                                       |
+| Acheteurs non servis (`dropped_iterations`)     | 0                         | 0 ✅                                       |
+| Paiements avec une réponse inattendue           | 0                         | 0 ✅                                       |
+
+Le contrôle en base est fait par [`verifier-q1.sql`](../../load-tests/verifier-q1.sql) : 3 951 réservations confirmées, 425 annulées (paiement refusé, 10 % simulés).
+
+**Au-delà du débit d'admission**, avec des essais plus courts (14/12) :
+
+| Demandes par seconde | Prévues | Terminées | p95 de la réservation | Services arrêtés          | Survente |
+|----------------------|---------|-----------|-----------------------|---------------------------|----------|
+| 50                   | 6 000   | 6 001     | 51,6 ms               | Aucun                     | 0        |
+| 200                  | 24 000  | 10 780    | 29,96 s               | Passerelle                | 0        |
+| 500                  | 50 000  | 13 384    | 18,36 s               | Passerelle et réservation | 0        |
+
+- **Lecture** : le zéro survente tient même quand la pile sature et que des services s'arrêtent ; la latence, elle, ne tient que si la file limite le débit. C'est son rôle.
+- La plupart des réponses sont des refus rapides (409, place déjà prise), qui font baisser le p95. Les réservations réussies seules ont un p95 de 28,3 ms (mesuré pendant l'essai de Q3).
+- À 50 demandes par seconde, la réservation monte à 499 Mo sur 512 (506 Mo pendant l'essai de Q3) : aucune marge pour augmenter le débit d'admission sans plus de mémoire ou d'instances.
+- **Limite** : les 50 000 acheteurs n'arrivent pas à la même seconde, puisque la file les admet à 50 par seconde. La concurrence directe sur les mêmes places est couverte par la preuve SQL ([ADR 0013](../adr/0013-coherence-stock.md)).
 
 ### Q4 : pic d'arrivées dans la file d'attente
 
@@ -51,7 +79,7 @@ Ce rapport rassemble les mesures des scénarios de qualité de la [section 10](.
 
 ### Q6 : fraîcheur de l'analytique
 
-12 000 `VenteConfirmee` publiées en une minute (environ 200 par seconde) dans `reservation.evenements`, au format du contrat, par `rpk topic produce` : la réservation n'existe pas encore. Délai entre le `time` de l'événement et sa prise en compte : **p95 de 0,85 s**, p99 de 0,97 s, toutes les ventes comptées en moins de 1 s. ✅
+12 000 `VenteConfirmee` publiées en une minute (environ 200 par seconde) dans `reservation.evenements`, au format du contrat, par `rpk topic produce` : la réservation n'existait pas encore. Délai entre le `time` de l'événement et sa prise en compte : **p95 de 0,85 s**, p99 de 0,97 s, toutes les ventes comptées en moins de 1 s. ✅
 
 La mesure couvre Redpanda et l'analytique, pas le relais de l'outbox de la réservation ni l'envoi SSE au navigateur. Source : [section 10, Q6](../arc42/10-qualite.md#q6--fraîcheur-de-lanalytique).
 
@@ -72,6 +100,21 @@ Ce test détecte une régression ; il ne prouve pas que Q14 tient au pic de 50 0
 ## Tests de résilience
 
 Les pannes sont injectées à la main sur une copie de la pile : `docker kill` pour un arrêt brutal, `docker compose stop` pour un arrêt propre.
+
+### Q3 : prestataire de paiement arrêté pendant la vente
+
+Même test que Q1, avec une vente neuve et 30 000 acheteurs (15/12). `paiement-simule` est arrêté environ 40 s après le début, pendant 62 s, alors que les places se vendent le plus vite.
+
+| Moment           | Ce qui se passe                                                                                                                      |
+|------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| Pendant la panne | On peut toujours réserver (p95 de 21,1 ms sur tout l'essai) ; 1 189 paiements reçoivent 503 (p95 de 28,8 ms) au lieu d'attendre      |
+| Au redémarrage   | Les paiements reprennent : la dernière réservation touchée a été créée 3 s après                                                     |
+| 5 min plus tard  | Les 1 189 réservations non payées expirent : leurs 1 541 places sont remises en vente, 1 235 sont revendues, 306 sont encore libres  |
+| À la fin         | 4 635 places vendues pour 4 635 billets, 0 vendue deux fois, 0 restée bloquée, aucun événement en attente dans la boîte d'envoi ✅    |
+
+- Le disjoncteur ([ADR 0014](../adr/0014-saga-paiement.md)) évite d'appeler un prestataire arrêté : 23 appels en échec seulement pour 1 189 paiements.
+- **Limite** : dans le test, un acheteur qui reçoit 503 ne réessaie pas. Un vrai acheteur peut réessayer pendant 5 min sans perdre ses places.
+- Alerte « Prestataire de paiement muet » ([PR #76](https://github.com/AnecV8/TicketRush/pull/76)), mesurée à part : courriel 37 s après l'arrêt.
 
 ### Q8 : un service arrêté pendant la vente
 
@@ -122,15 +165,14 @@ Un démarrage à froid de toute la pile n'envoie aucun courriel. Procédure : [r
 | Q8, 13/12                  | Un service arrêté bloquait toute la passerelle, file d'attente comprise                                                    | Délai de connexion de 2 s ([PR #46](https://github.com/AnecV8/TicketRush/pull/46), [post-mortem](../post-mortem/2026-12-13-panne-catalogue.md)) |
 | Q4, 14/12, au démarrage    | La file d'attente ne lisait qu'1 partition sur 3 de `catalogue.evenements` pendant 5 min : environ 2 ventes sur 3 ignorées | Topics créés avec leurs 3 partitions avant les services ([PR #68](https://github.com/AnecV8/TicketRush/pull/68))                                |
 | Panne de PostgreSQL, 14/12 | Composant arrêté nommé par aucune alerte ; 5xx du catalogue signalées après 73 s seulement                                 | Alerte « Composant d'infrastructure muet » sur PostgreSQL, Redis et Redpanda : courriel en 31 à 46 s                                            |
+| Q1, premier essai, 14/12   | Docker arrêté après 22 s : le script k6 recopiait tout son fichier de données à chaque lecture (cause probable)            | Une entrée par place et par jeton ([#74](https://github.com/AnecV8/TicketRush/issues/74), [PR #75](https://github.com/AnecV8/TicketRush/pull/75)) |
+| Q1, deuxième essai, 14/12  | 260 paiements sur 4 705 inattendus : clé d'idempotence réutilisée d'une vente à l'autre par le script (cause probable)     | Clé propre à chaque vente (PR #75) : 0 paiement inattendu le 15/12 sur deux ventes avec les mêmes comptes                                       |
 
-## À mesurer (réservation et paiement)
+## À mesurer
 
-Ces scénarios attendent le service de réservation. Ils seront ajoutés ici, avec la même présentation.
+Ces scénarios seront ajoutés ici, avec la même présentation.
 
 | Scénario | Test prévu                                                                                                   | Responsable    |
 |----------|--------------------------------------------------------------------------------------------------------------|----------------|
-| Q1       | k6 : 50 000 acheteurs sur 5 000 places, puis contrôle en base : 0 place vendue deux fois, au plus 5 000 billets | Siham          |
-| Q2       | Seuils k6 sur la réservation des acheteurs admis : p95 < 1 s, moins de 1 % d'erreurs                          | Siham          |
-| Q3       | Prestataire de paiement simulé en panne pendant la vente : 0 place perdue ni vendue deux fois                  | Siham          |
 | Q7       | Une instance de réservation tuée pendant la vente : reprise en moins de 30 s, aucune réservation confirmée perdue | Mariam, avec Siham |
 | Q6       | Remesuré de bout en bout, avec les ventes confirmées par la réservation (outbox comprise)                     | Mariam         |
