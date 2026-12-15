@@ -27,6 +27,9 @@ receivers:
       # compté comme présent, le client Kafka gardant la dernière liste de brokers connue (essai du 14/12/2026).
       - endpoint: http://redpanda:9644/v1/status/ready
         method: GET
+      # Prestataire de paiement simulé (ADR 0014) : un seul fichier Java, sans OpenTelemetry.
+      - endpoint: http://paiement-simule:8080/sante
+        method: GET
     collection_interval: 10s
 
   # Interrogés toutes les 10 s ; arrêté, un composant ne répond plus : alerte « Composant d'infrastructure muet ».
