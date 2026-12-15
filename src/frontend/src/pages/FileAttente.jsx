@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { consulterPlace, delaiAvantConsultation, entrerDansLaFile, texteAttente } from '../api/fileAttente.js';
+import { attendSonTour, consulterPlace, delaiAvantConsultation, entrerDansLaFile, texteAttente } from '../api/fileAttente.js';
 
 // Écran de la file d'attente d'une vente (ADR 0010) : entrer, voir sa position et son attente, puis réserver.
 export default function FileAttente() {
@@ -30,9 +30,9 @@ export default function FileAttente() {
     consulter();
   }, [consulter]);
 
-  // Tant que l'acheteur n'est pas admis, on relit sa place après un délai qui dépend de son attente.
+  // Tant que l'acheteur attend son tour, on relit sa place après un délai qui dépend de son attente.
   useEffect(() => {
-    if (place === null || place?.jetonAdmission) {
+    if (!attendSonTour(place)) {
       return undefined;
     }
     const minuterie = setTimeout(consulter, delaiAvantConsultation(place));
@@ -61,7 +61,15 @@ export default function FileAttente() {
         </>
       )}
 
-      {place?.jetonAdmission && (
+      {place?.etape === 'FERMEE' && (
+        <>
+          <h2>Complet</h2>
+          <p>Toutes les places de ce spectacle sont vendues : la file d'attente est fermée.</p>
+          <Link to="/">Voir les autres spectacles</Link>
+        </>
+      )}
+
+      {place?.jetonAdmission && place.etape !== 'FERMEE' && (
         <>
           <h2>C'est votre tour !</h2>
           <p>Vous avez 10 minutes pour réserver vos places.</p>
@@ -85,7 +93,7 @@ export default function FileAttente() {
         </>
       )}
 
-      {place && !place.jetonAdmission && <p>Gardez cette page ouverte : elle se met à jour toute seule.</p>}
+      {place && attendSonTour(place) && <p>Gardez cette page ouverte : elle se met à jour toute seule.</p>}
     </>
   );
 }
