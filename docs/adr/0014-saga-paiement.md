@@ -37,6 +37,6 @@ Trois risques en découlent :
 - **+** Aucune vente confirmée n'est perdue pour l'analytique (Q6) ni pour la file d'attente (`StockEpuise`) : l'événement attend dans la boîte d'envoi si Redpanda est en panne.
 - **+** Instance arrêtée (Q7) : ses réservations en cours sont reprises par l'expiration des autres instances.
 - **−** Une place abandonnée reste bloquée jusqu'à 5 minutes : au pic, des acheteurs voient « indisponible » une place qui reviendra.
-- **−** Cas limite non traité : un paiement accepté par le prestataire pour une réservation déjà expirée (réponse arrivée après 5 min + 2 min de grâce) n'est ni confirmé ni remboursé. Impossible avec un délai de réponse de 2 s, mais inscrit au registre de la dette (D18).
+- **−** Cas limite non traité : un paiement accepté par le prestataire mais jamais enregistré, parce que la réponse arrive après l'expiration ou parce que l'instance s'arrête entre le débit et la transaction 2. La réservation reste en PAIEMENT_EN_COURS (un nouvel essai reçoit 409), puis expire après 5 min + 2 min de grâce : le paiement n'est ni confirmé ni remboursé. Inscrit au registre de la dette (D18).
 - **−** Le disjoncteur est un code maison de 50 lignes, sans métriques propres. Choisi pour être expliqué simplement ; une bibliothèque (Resilience4j) serait le remplacement naturel.
 - **Point de sensibilité** : la durée du blocage. Plus longue, plus de places « fantômes » au pic ; plus courte, des acheteurs lents perdent leur place pendant le paiement.
