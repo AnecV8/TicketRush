@@ -4,7 +4,7 @@ TicketRush tourne aujourd'hui dans deux environnements : le poste de développem
 
 ## 7.1 Environnement local
 
-Tout le système est décrit dans [`docker-compose.yml`](../../docker-compose.yml) et se lance en une commande. Les services applicatifs sont construits à partir de leur `Dockerfile` au premier lancement ; la réservation y sera ajoutée de la même façon.
+Tout le système est décrit dans [`docker-compose.yml`](../../docker-compose.yml) et se lance en une commande. Les services applicatifs sont construits à partir de leur `Dockerfile` au premier lancement.
 
 Infrastructure :
 
@@ -91,7 +91,7 @@ La CI (GitHub Actions, `.github/workflows/ci.yml`) tourne sur des runners `ubunt
 | Application web                                                                                                | `npm ci`, tests Vitest, construction de l'application ; puis construction de l'image Docker                                       |
 | Service Java (un job par service : `gabarit-service`, `passerelle`, `catalogue`, `file-attente`, `analytique`, `reservation`) | `mvn verify` : tests, fonction de fitness ArchUnit, tests d'intégration avec Testcontainers ; puis construction de l'image Docker |
 
-Les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Le job « Performance » démarre, lui, le vrai Keycloak, l'observabilité, la passerelle et le catalogue avec Docker Compose, et attend qu'ils soient prêts : seuls la file d'attente et l'analytique ne sont pas encore démarrées en CI (dette D5).
+Les tests de la passerelle, du catalogue, de la file d'attente et de l'analytique remplacent Keycloak par un faux serveur ou par des jetons de test. Le job « Performance » démarre, lui, le vrai Keycloak, l'observabilité, la passerelle et le catalogue avec Docker Compose, et attend qu'ils soient prêts : la file d'attente, la réservation et l'analytique ne sont pas démarrées ensemble en CI (dette D5).
 
 ## 7.5 Cible de production (hypothèse, non déployée)
 

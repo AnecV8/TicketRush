@@ -10,7 +10,7 @@ Diagramme de contexte : [`docs/c4/workspace.dsl`](../c4/workspace.dsl) (vue `sys
 | Organisateur                      | Événements, salles, plans de salle et tarifs                       | Ventes en temps réel sur son tableau de bord                        |
 | Prestataire de paiement (externe) | Résultat du paiement : accepté, refusé, ou pas de réponse          | Demande de débit, avec une clé d'idempotence                        |
 
-Un acteur malveillant est pris en compte sans être un partenaire : robots qui ouvrent des milliers de sessions, revendeurs qui cherchent à passer devant la file, rejeu ou falsification de jetons. Les parades sont décrites par le scénario Q13 et le modèle de menaces STRIDE (à venir).
+Un acteur malveillant est pris en compte sans être un partenaire : robots qui ouvrent des milliers de sessions, revendeurs qui cherchent à passer devant la file, rejeu ou falsification de jetons. Les parades sont décrites par le scénario Q13 et les modèles de menaces STRIDE de l'[accès à la vente](../securite/stride-acces.md) et de la [réservation](../securite/stride-reservation.md).
 
 ### Périmètre
 
