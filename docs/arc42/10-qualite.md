@@ -65,7 +65,7 @@ Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés d
 - **Environnement** : ouverture de la vente, charge maximale
 - **Réponse** : chaque place est attribuée au plus une fois ; les demandes perdantes reçoivent un refus explicite
 - **Mesure** : 0 place attribuée deux fois, billets vendus ≤ 5 000
-- **Résultat mesuré** (14/12/2026, preuve SQL sur PostgreSQL 16) : ✅ 50 000 acheteurs concurrents sur 5 000 places, 120 connexions : 0 place vendue deux fois, 0 interblocage ([`load-tests/preuve-sql-survente.py`](../../load-tests/preuve-sql-survente.py), [ADR 0013](../adr/0013-coherence-stock.md)). Test k6 de bout en bout : [`load-tests/q1-zero-survente.js`](../../load-tests/q1-zero-survente.js), résultat à reporter ici.
+- **Résultat mesuré** (15/12/2026, test k6 de bout en bout, poste de Mariam) : ✅ 50 000 acheteurs à 50 par seconde sur une vente de 5 000 places : 4 990 places vendues, 4 990 billets, 0 place vendue deux fois ([`q1-zero-survente.js`](../../load-tests/q1-zero-survente.js), contrôle par [`verifier-q1.sql`](../../load-tests/verifier-q1.sql), [rapport](../rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)). La concurrence directe sur les mêmes places est couverte par la preuve SQL du 14/12 : 50 000 acheteurs concurrents, 120 connexions, 0 place vendue deux fois, 0 interblocage ([`preuve-sql-survente.py`](../../load-tests/preuve-sql-survente.py), [ADR 0013](../adr/0013-coherence-stock.md)).
 
 ### Q2 — Latence de réservation
 - **Source** : acheteurs admis par la file d'attente
@@ -74,7 +74,7 @@ Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés d
 - **Environnement** : pic de la mise en vente
 - **Réponse** : la place est réservée temporairement ou refusée
 - **Mesure** : p95 < 1 s, moins de 1 % d'erreurs serveur
-- **Résultat mesuré** : pas encore mesuré au 14/12/2026. Le test k6 [`q1-zero-survente.js`](../../load-tests/q1-zero-survente.js) mesure aussi le p95 de la réservation (seuil de 1 s) : à lancer sur un poste qui tient la pile complète (risque R1).
+- **Résultat mesuré** (15/12/2026, même test) : ✅ p95 de 21,6 ms (p99 de 450 ms), 0 erreur serveur, 0 acheteur non servi, à 50 demandes par seconde, le débit d'admission de la file ([ADR 0010](../adr/0010-file-attente.md)). Au-delà, la pile sature (p95 de 29,96 s à 200 par seconde, la passerelle s'arrête), mais le zéro survente tient. À 50 par seconde, la réservation utilise environ 500 Mo sur 512 : N ne peut pas monter sans plus de mémoire ou d'instances (R3, action V7) ([rapport](../rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)).
 
 ### Q3 — Panne du prestataire de paiement
 - **Source** : prestataire de paiement simulé
@@ -83,7 +83,7 @@ Les résultats mesurés, la méthode et les défauts trouvés sont rassemblés d
 - **Environnement** : vente en cours, charge normale à forte
 - **Réponse** : les paiements en échec déclenchent la compensation ; les places réservées sont libérées à l'expiration ; la file et le catalogue continuent de fonctionner
 - **Mesure** : 0 place perdue, 0 place vendue deux fois
-- **Résultat mesuré** : pas encore mesuré en charge au 14/12/2026. Vérifié par les tests de la saga ([`PayerReservationTest`](../../src/reservation/src/test/java/fr/esgi/ticketrush/reservation/application/PayerReservationTest.java)) : prestataire indisponible, places gardées puis libérées à l'expiration ; paiement refusé, places libérées ; aucun double débit. Démonstration : `docker compose stop paiement-simule` ([section 6](06-vue-execution.md)).
+- **Résultat mesuré** (15/12/2026, test k6 de 30 000 acheteurs, action V8) : ✅ `paiement-simule` arrêté 62 s en pleine vente. 1 189 paiements reçoivent 503 sans attendre (le disjoncteur limite les appels en échec à 23), et la réservation continue (p95 de 21,1 ms). 5 min plus tard, les 1 189 réservations non payées expirent et leurs 1 541 places reviennent en vente, dont 1 235 revendues. À la fin : 4 635 places vendues pour 4 635 billets, 0 vendue deux fois, 0 restée bloquée ([rapport](../rapports/charge-et-resilience.md#q3--prestataire-de-paiement-arrêté-pendant-la-vente)). L'alerte « Prestataire de paiement muet » part en 37 s ([runbook](../runbook.md)). Les cas limites sont couverts par les tests de la saga ([`PayerReservationTest`](../../src/reservation/src/test/java/fr/esgi/ticketrush/reservation/application/PayerReservationTest.java)) : aucun double débit.
 
 ### Q6 — Fraîcheur de l'analytique
 - **Source** : service de réservation
