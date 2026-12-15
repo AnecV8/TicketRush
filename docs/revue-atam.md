@@ -74,9 +74,11 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 
 ### Q6 — Fraîcheur de l'analytique (H,H), mesuré ✅
 
-- **Mesure** : p95 de 0,85 s pour 5 s visées, sur 12 000 ventes en une minute.
+- **Mesure** : p95 de 0,85 s pour 5 s visées, sur 12 000 ventes en une minute, sans la réservation réelle (13/12).
+- **Mesure du 15/12**, de bout en bout : p95 de 1,5 s avec la réservation réelle, après correction du relais ([rapport](rapports/charge-et-resilience.md#q6--fraîcheur-de-lanalytique)).
 - **Point de sensibilité** : lots et période d'envoi SSE (ADR 0007), compromis avec Q2.
-- **Risque** : R9, les entrées dans la file (au moins 50 000) passent par le même groupe de consommateurs que les ventes. Mesure faite sans la réservation réelle.
+- **Point de sensibilité** (trouvé par la mesure) : la taille des lots du relais de la réservation (ADR 0014). À 20, il publiait moins vite que les ventes au pic et le p95 montait jusqu'à 16,3 s ; réglée à 200.
+- **Risque** : R9, les entrées dans la file (au moins 50 000) passent par le même groupe de consommateurs que les ventes. Les mesures de Q6 ne comprennent pas ce pic d'entrées.
 
 ### Q7 — Arrêt d'une instance de réservation (H,H)
 
