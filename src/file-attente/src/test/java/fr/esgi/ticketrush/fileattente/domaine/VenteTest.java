@@ -48,6 +48,14 @@ class VenteTest {
     }
 
     @Test
+    void stock_epuise_la_file_est_fermee_et_n_accepte_plus_personne() {
+        Vente epuisee = new Vente(UUID.randomUUID(), OUVERTURE, true);
+        assertThat(epuisee.etape(OUVERTURE.plusSeconds(60))).isEqualTo(Vente.Etape.FERMEE);
+        assertThatThrownBy(() -> epuisee.rang(OUVERTURE.plusSeconds(60), 1, 0.5))
+                .isInstanceOf(EntreeRefusee.class).hasMessageContaining("vendues");
+    }
+
+    @Test
     void attente_estimee_selon_le_debit() {
         assertThat(Vente.attenteEstimee(1, 50)).isEqualTo(Duration.ofSeconds(1));
         assertThat(Vente.attenteEstimee(50, 50)).isEqualTo(Duration.ofSeconds(1));

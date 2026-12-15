@@ -15,6 +15,9 @@ public interface Files {
 
     Optional<Vente> vente(UUID spectacleId);
 
+    /** Tout est vendu : la vente est fermée, définitivement. */
+    void marquerStockEpuise(UUID spectacleId);
+
     /** Numéro d'arrivée suivant pour cette vente (1, 2, 3…), unique même avec plusieurs instances. */
     long prochainNumero(UUID spectacleId);
 

@@ -252,4 +252,36 @@ class FileAttenteIntegrationTest {
                 .andExpect(jsonPath("$.etape").value("SALLE_ATTENTE"))
                 .andExpect(jsonPath("$.jetonAdmission").doesNotExist());
     }
+
+    @Test
+    void stock_epuise_plus_d_admission_ni_d_entree() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("alice")));
+
+        files.marquerStockEpuise(id);
+        admission.admettre();
+
+        // Alice attendait : elle n'est pas admise, et elle apprend que c'est complet.
+        assertThat(files.jetonAdmission(id, "alice")).isEmpty();
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etape").value("FERMEE"))
+                .andExpect(jsonPath("$.position").doesNotExist());
+        // Bob arrive après : il n'entre pas dans la file.
+        mvc.perform(post("/api/file-attente/ventes/" + id + "/entree").with(acheteur("bob")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.etape").value("FERMEE"));
+        assertThat(files.position(id, "bob")).isEmpty();
+    }
+
+    @Test
+    void stock_epuise_un_acheteur_deja_admis_garde_son_jeton() throws Exception {
+        UUID id = vente(Duration.ofMinutes(-1));
+        files.admettre(id, "alice", "jeton-de-test", Duration.ofMinutes(10));
+        files.marquerStockEpuise(id);
+
+        mvc.perform(get("/api/file-attente/ventes/" + id + "/position").with(acheteur("alice")))
+                .andExpect(jsonPath("$.etape").value("FERMEE"))
+                .andExpect(jsonPath("$.jetonAdmission").value("jeton-de-test"));
+    }
 }
