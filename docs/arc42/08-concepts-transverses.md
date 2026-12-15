@@ -189,7 +189,7 @@ Les décisions sont dans l'[ADR 0006](../adr/0006-securite-oidc-jetons-signes.md
 | `/api/reservations/**`, sauf `GET`         | Jeton d'accès et jeton d'admission valides, vérifiés par la passerelle |
 | `GET /api/analytique/spectacles/{id}/flux` | Rôle `organisateur`, et organisateur de ce spectacle (404 sinon)       |
 
-Le module Réservation et paiement n'est pas encore écrit : il devra vérifier à nouveau les deux jetons, la vente du jeton d'admission et le rôle `acheteur` (ADR 0006, §3).
+La réservation vérifie à nouveau les deux jetons et le rôle `acheteur` pour réserver et pour payer. Au moment de réserver, elle vérifie aussi que le jeton d'admission a été émis pour la vente demandée, sinon elle répond 403 (ADR 0006, §3).
 
 ### Refus
 

@@ -1,6 +1,6 @@
 # ADR 0013 — Le stock de places dans PostgreSQL, bloqué par une mise à jour conditionnelle
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-14
 

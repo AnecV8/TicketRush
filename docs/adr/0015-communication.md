@@ -1,6 +1,6 @@
 # ADR 0015 — Communication : synchrone pour l'acheteur, asynchrone entre les services
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-14
 

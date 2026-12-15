@@ -1,6 +1,6 @@
 # ADR 0014 — Saga de paiement orchestrée, blocage de 5 minutes et boîte d'envoi
 
-Statut : Proposé
+Statut : Accepté
 
 Date : 2026-12-14
 
