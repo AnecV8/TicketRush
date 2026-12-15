@@ -48,7 +48,8 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 - **Approches** : contrôle d'admission devant la vente (ADR 0005, ADR 0010).
 - **Approches** (ajoutées par Siham) : stock des places uniquement dans PostgreSQL, bloqué par une mise à jour conditionnelle `LIBRE → BLOQUEE` en une transaction, tout ou rien ; la table des billets, avec la place en clé primaire, est une seconde barrière ([ADR 0013](adr/0013-coherence-stock.md)).
 - **Non-risque** : preuve SQL de concurrence, 50 000 acheteurs sur 5 000 places : 0 place vendue deux fois, 0 interblocage ([section 10](arc42/10-qualite.md)).
-- **Risque restant** : le test k6 de bout en bout n'est pas encore lancé sur la pile complète, et aucun test de la CI ne protège la requête de blocage (dette D19).
+- **Mesure du 15/12** (action V6) : test k6 de bout en bout, 50 000 acheteurs à 50 par seconde : 4 990 places vendues, 4 990 billets, 0 survente ([rapport](rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)).
+- **Risque restant** : aucun test de la CI ne protège la requête de blocage (dette D19).
 - **Point de sensibilité** : N, le débit d'admission (ADR 0010, risque R3).
 
 ### Q2 — Latence de réservation au pic (H,H)
@@ -56,12 +57,12 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 - **Compromis Q2 / Q6** : taille et attente des lots de l'analytique (ADR 0007). Des lots plus gros soulagent PostgreSQL, donc la réservation, mais retardent l'affichage.
 - **Compromis Q2 / Q4** : N. Trop haut, la réservation sature ; trop bas, l'attente s'allonge et des places restent invendues (ADR 0010).
 - **Risques** : R4 et D11 (agrégats de l'analytique dans l'instance PostgreSQL de la réservation), R1 (un seul poste).
-- **Non mesuré** : le test k6 de Q1 mesure aussi le p95 de la réservation. N sera fixé d'après ce résultat (R3, action V7).
+- **Mesure du 15/12** (action V6) : p95 de 21,6 ms à 50 demandes par seconde. À 200, la passerelle s'arrête et le p95 atteint 29,96 s ([rapport](rapports/charge-et-resilience.md#q1-et-q2--zéro-survente-et-latence-de-réservation)). N reste à fixer d'après ce résultat (R3, action V7) : à 50, la réservation utilise déjà environ 500 Mo sur 512.
 
 ### Q3 — Panne du prestataire de paiement (H,H)
 
 - **Approches** : saga orchestrée par la réservation, prestataire appelé hors transaction avec une clé d'idempotence, délais et disjoncteur, boîte d'envoi ([ADR 0014](adr/0014-saga-paiement.md)) ; prestataire simulé instable (`src/paiement-simule`).
-- **Non-risque partiel** : couvert par les tests de la saga (prestataire indisponible, paiement refusé, aucun double débit), pas encore en charge.
+- **Non-risque** : couvert par les tests de la saga (prestataire indisponible, paiement refusé, aucun double débit) et, depuis le 15/12, en charge (action V8) : prestataire arrêté 62 s pendant la vente, 0 place perdue ni vendue deux fois ([rapport](rapports/charge-et-resilience.md#q3--prestataire-de-paiement-arrêté-pendant-la-vente)).
 - **Risque** : D18, un paiement accepté après l'expiration de la réservation n'est ni confirmé ni remboursé.
 
 ### Q4 — 50 000 arrivées en une minute (H,M), mesuré ❌
@@ -102,7 +103,7 @@ Préparée à partir du dépôt, puis relue par chacune pour sa partie.
 
 Validés par Basma et Siham :
 
-1. **La vente n'était pas construite au début de la revue.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposaient sur des ADR à écrire. En partie levé pendant la revue : le service et les ADR 0013, 0014 et 0015 existent, mais Q2, Q3 en charge et Q7 restent à mesurer.
+1. **La vente n'était pas construite au début de la revue.** Q1, Q2, Q3 et Q7, quatre des cinq scénarios (H,H), reposaient sur des ADR à écrire. En partie levé pendant la revue : le service et les ADR 0013, 0014 et 0015 existent. Q1, Q2 et Q3 sont mesurés depuis le 15/12 ; Q7 reste à mesurer.
 2. **La passerelle concentre les risques.** Goulot du pic (Q4 ❌), elle a propagé la panne d'un service (Q8) et reste sans délai de lecture (A7). Toute requête de l'application web y passe aussi (ADR 0012).
 3. **Un seul poste et des composants à une seule instance.** Redpanda, PostgreSQL, Redis, Keycloak (R5, R11, R12, R15) ; les mesures de charge mesurent surtout le poste (R1).
 
@@ -119,7 +120,7 @@ Faute de créneau commun, la revue s'est faite par écrit. Mariam a préparé l'
 | V3 | ADR 0011 révisé (CQRS du catalogue, #60) et passé à « Accepté »                                       | Basma              | 14/12/2026     | Fait (#60)           |
 | V4 | Découpage de la vente confirmé : ADR 0004 passé à « Accepté », sa ligne Réservation corrigée (#73)    | Siham              | 14/12/2026     | Fait (cette PR, #73) |
 | V5 | ADR 0013 (cohérence du stock), ADR 0014 (saga de paiement) et ADR 0015 (communication)                | Siham              | 14/12/2026     | Fait (#73)           |
-| V6 | Lancer le test k6 de Q1 sur la pile complète : zéro survente et p95 de la réservation (Q2)            | Mariam             | Avant le rendu | À faire              |
+| V6 | Lancer le test k6 de Q1 sur la pile complète : zéro survente et p95 de la réservation (Q2)            | Mariam             | Avant le rendu | Fait (15/12/2026)    |
 | V7 | Fixer N, le débit d'admission, d'après le p95 de la réservation mesuré en V6 (R3)                     | Basma, avec Siham  | Après V6       | À faire              |
-| V8 | Mesurer Q3 en charge : prestataire arrêté pendant la vente, 0 place perdue ni vendue deux fois        | Siham, avec Mariam | Avant le rendu | À faire              |
+| V8 | Mesurer Q3 en charge : prestataire arrêté pendant la vente, 0 place perdue ni vendue deux fois        | Siham, avec Mariam | Avant le rendu | Fait (15/12/2026)    |
 | V9 | Mesurer Q7 : deux instances de la réservation, une arrêtée pendant la vente, reprise en moins de 30 s | Mariam, avec Siham | Avant le rendu | À faire              |
