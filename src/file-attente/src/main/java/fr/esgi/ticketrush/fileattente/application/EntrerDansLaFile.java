@@ -34,7 +34,10 @@ public class EntrerDansLaFile {
         Instant maintenant = horloge.instant();
         Optional<String> jeton = files.jetonAdmission(spectacleId, compte);
         if (jeton.isPresent()) {
-            return PlaceDansLaFile.admis(jeton.get()); // déjà admis : il ne repasse pas dans la file
+            return PlaceDansLaFile.admis(vente.etape(maintenant), jeton.get()); // déjà admis : il ne repasse pas dans la file
+        }
+        if (vente.stockEpuise()) {
+            return place(vente, maintenant, null); // tout est vendu : il n'entre pas dans la file
         }
         if (files.position(spectacleId, compte).isEmpty()) {
             boolean salleAttente = vente.etape(maintenant) != Vente.Etape.OUVERTE;
@@ -51,18 +54,21 @@ public class EntrerDansLaFile {
         return place(vente, maintenant, files.position(spectacleId, compte).orElseThrow());
     }
 
-    /** Vide si le compte n'est pas dans la file de cette vente. */
+    /** Vide si le compte n'est pas dans la file de cette vente. Tout est vendu : tout le monde reçoit l'étape FERMEE. */
     public Optional<PlaceDansLaFile> consulter(UUID spectacleId, String compte) {
         Vente vente = files.vente(spectacleId).orElseThrow(() -> new VenteInconnue(spectacleId));
         Instant maintenant = horloge.instant();
         Optional<String> jeton = files.jetonAdmission(spectacleId, compte);
         if (jeton.isPresent()) {
-            return Optional.of(PlaceDansLaFile.admis(jeton.get()));
+            return Optional.of(PlaceDansLaFile.admis(vente.etape(maintenant), jeton.get()));
+        }
+        if (vente.stockEpuise()) {
+            return Optional.of(place(vente, maintenant, null));
         }
         return files.position(spectacleId, compte).map(position -> place(vente, maintenant, position));
     }
 
-    private PlaceDansLaFile place(Vente vente, Instant maintenant, long position) {
+    private PlaceDansLaFile place(Vente vente, Instant maintenant, Long position) {
         Vente.Etape etape = vente.etape(maintenant);
         return etape == Vente.Etape.OUVERTE
                 ? new PlaceDansLaFile(etape, position, Vente.attenteEstimee(position, debitParSeconde), null)

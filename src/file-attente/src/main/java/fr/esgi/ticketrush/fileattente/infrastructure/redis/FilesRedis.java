@@ -18,7 +18,8 @@ import fr.esgi.ticketrush.fileattente.domaine.Vente;
 
 /**
  * Adaptateur Redis du port Files (ADR 0010). Clés par vente :
- * vente:{id} (heure d'ouverture), compteur:{id} (numéros d'arrivée), file:{id} (ensemble trié compte → rang),
+ * vente:{id} (heure d'ouverture), epuise:{id} (présente quand tout est vendu),
+ * compteur:{id} (numéros d'arrivée), file:{id} (ensemble trié compte → rang),
  * admis:{id}:{compte} (jeton d'admission, expire avec lui), tour:{id} (verrou d'admission).
  * L'ensemble « ventes » liste les ventes connues, pour l'admission.
  */
@@ -34,6 +35,7 @@ class FilesRedis implements Files {
     }
 
     static String cleVente(UUID id) { return "vente:" + id; }
+    static String cleEpuise(UUID id) { return "epuise:" + id; }
     static String cleCompteur(UUID id) { return "compteur:" + id; }
     static String cleFile(UUID id) { return "file:" + id; }
     static String cleAdmis(UUID id, String compte) { return "admis:" + id + ":" + compte; }
@@ -48,8 +50,19 @@ class FilesRedis implements Files {
 
     @Override
     public Optional<Vente> vente(UUID spectacleId) {
-        return Optional.ofNullable(redis.opsForValue().get(cleVente(spectacleId)))
-                .map(ouverture -> new Vente(spectacleId, Instant.ofEpochMilli(Long.parseLong(ouverture))));
+        // Les deux clés en un seul aller-retour (MGET) : cette lecture est faite à chaque requête au pic (Q4).
+        List<String> valeurs = redis.opsForValue().multiGet(List.of(cleVente(spectacleId), cleEpuise(spectacleId)));
+        if (valeurs == null || valeurs.get(0) == null) {
+            return Optional.empty();
+        }
+        Instant ouverture = Instant.ofEpochMilli(Long.parseLong(valeurs.get(0)));
+        return Optional.of(new Vente(spectacleId, ouverture, valeurs.get(1) != null));
+    }
+
+    @Override
+    public void marquerStockEpuise(UUID spectacleId) {
+        // Une clé à part : si VenteProgrammee est relu ensuite, la vente reste fermée.
+        redis.opsForValue().set(cleEpuise(spectacleId), "1");
     }
 
     @Override

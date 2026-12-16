@@ -35,6 +35,12 @@ export function texteAttente(duree) {
   return secondes < 60 ? "moins d'une minute" : `environ ${Math.ceil(secondes / 60)} min`;
 }
 
+// Faut-il encore relire sa place ? Non s'il n'est pas dans la file (null), s'il est admis, ou si tout est vendu
+// (étape FERMEE). Oui tant que la place n'est pas chargée (undefined).
+export function attendSonTour(place) {
+  return place !== null && !place?.jetonAdmission && place?.etape !== 'FERMEE';
+}
+
 // Délai avant de relire sa place, en millisecondes. Au pic, 50 000 acheteurs attendent (Q4) : plus l'attente est
 // longue, moins on consulte souvent (le quart de l'attente, entre 2 et 30 s). Dans la salle d'attente, la position
 // n'existe pas encore (tirage au sort à l'ouverture) : une consultation toutes les 10 s suffit.

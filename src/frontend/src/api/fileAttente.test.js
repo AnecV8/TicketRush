@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { delaiAvantConsultation, enSecondes, texteAttente } from './fileAttente.js';
+import { attendSonTour, delaiAvantConsultation, enSecondes, texteAttente } from './fileAttente.js';
 
 vi.mock('../auth/keycloak.js', () => ({ keycloak: {} }));
 
@@ -17,6 +17,17 @@ describe('texteAttente', () => {
   it('arrondit à la minute supérieure', () => {
     expect(texteAttente('PT40S')).toBe("moins d'une minute");
     expect(texteAttente('PT61S')).toBe('environ 2 min');
+  });
+});
+
+describe('attendSonTour', () => {
+  it('relit la place pendant l\'attente seulement', () => {
+    expect(attendSonTour(undefined)).toBe(true);
+    expect(attendSonTour({ etape: 'SALLE_ATTENTE' })).toBe(true);
+    expect(attendSonTour({ etape: 'OUVERTE', position: 3 })).toBe(true);
+    expect(attendSonTour(null)).toBe(false);
+    expect(attendSonTour({ etape: 'OUVERTE', jetonAdmission: 'jeton' })).toBe(false);
+    expect(attendSonTour({ etape: 'FERMEE' })).toBe(false);
   });
 });
 

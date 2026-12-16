@@ -57,7 +57,6 @@ flowchart LR
   subgraph RES[Réservation et paiement · Siham]
     C5[Réserver une place avec le jeton]:::cmd
     E13[StockEpuise]:::evt
-    H3{{Nom et contenu de l'événement de stock épuisé : à fixer avec Siham}}:::hot
   end
 
   E1 --> V1
@@ -85,7 +84,7 @@ flowchart LR
 | 9 | `JetonAdmissionExpire` | Le jeton n'a pas servi à temps | FileAttente | Sa place dans le débit d'admission est rendue | Oui |
 | 10 | `AcheteurAAbandonne` | L'acheteur ferme la page (plus de signe de vie) | FileAttente | Sa position est libérée | Oui |
 | 11 | `JetonAdmissionRefuse` | Jeton expiré, falsifié ou émis pour un autre compte | Passerelle ou Réservation | Rien n'est réservé (Q12, Q13) | Non : métrique et journal de sécurité |
-| 12 | `FileFermee` | Le stock est épuisé (événement publié par la réservation) | FileAttente | Les acheteurs restants sont prévenus, plus d'admission | Oui |
+| 12 | `FileFermee` | Le stock est épuisé (événement publié par la réservation) | FileAttente | Les acheteurs restants sont prévenus, plus d'admission | Non : la file se ferme à la lecture de `StockEpuise`, aucun autre service n'a besoin de le savoir |
 
 ## Règles que l'agrégat FileAttente protège
 
@@ -102,5 +101,5 @@ L'agrégat est une frontière de cohérence : ces règles sont vérifiées à ch
 |---|---|---|---|
 | H1 | Les acheteurs arrivés avant l'ouverture sont-ils rangés par ordre d'arrivée ou tirés au sort ? Le tirage évite de récompenser les robots qui arrivent les premiers | Basma | ADR File d'attente |
 | H2 | Valeur du débit d'admission N | Basma, avec la capacité mesurée par Siham | ADR File d'attente, test k6 |
-| H3 | Nom et contenu de l'événement « stock épuisé » publié par la réservation | Siham | Contrat dans `contrats/reservation/` |
+| H3 | Nom et contenu de l'événement « stock épuisé » publié par la réservation | Siham | **Traité** : `StockEpuise` ([contrat](../../contrats/reservation/StockEpuise.v1.schema.json)), lu par la file qui se ferme |
 | H4 | Le jeton d'admission est-il vérifié par la passerelle, par la réservation, ou les deux (défense en profondeur) ? | Basma et Siham | ADR Sécurité |

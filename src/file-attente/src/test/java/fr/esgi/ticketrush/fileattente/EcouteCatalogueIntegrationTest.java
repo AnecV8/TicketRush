@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Avec un vrai Redpanda : la file apprend les ventes en lisant VenteProgrammee (R2), en lecteur tolérant,
- * et publie ses propres événements sur file-attente.evenements (R6).
+ * se ferme en lisant StockEpuise (R4), et publie ses propres événements sur file-attente.evenements (R6).
  */
 @SpringBootTest(properties = "ticketrush.file-attente.admission-automatique=false")
 @Testcontainers
@@ -58,10 +58,14 @@ class EcouteCatalogueIntegrationTest {
     JsonMapper json;
 
     static void publier(String cle, String message) throws Exception {
+        publier("catalogue.evenements", cle, message);
+    }
+
+    static void publier(String topic, String cle, String message) throws Exception {
         Properties config = new Properties();
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, REDPANDA.getBootstrapServers());
         try (KafkaProducer<String, String> producteur = new KafkaProducer<>(config, new StringSerializer(), new StringSerializer())) {
-            producteur.send(new ProducerRecord<>("catalogue.evenements", cle, message)).get();
+            producteur.send(new ProducerRecord<>(topic, cle, message)).get();
         }
     }
 
@@ -110,6 +114,38 @@ class EcouteCatalogueIntegrationTest {
         assertThat(attendreLaVente(spectacleId)).contains(new Vente(spectacleId, ouverture));
         Thread.sleep(Duration.ofSeconds(1));
         assertThat(files.vente(spectacleId)).contains(new Vente(spectacleId, ouverture));
+    }
+
+    @Test
+    void stock_epuise_ferme_la_file_et_relire_la_vente_ne_la_rouvre_pas() throws Exception {
+        UUID spectacleId = UUID.randomUUID();
+        UUID autreVente = UUID.randomUUID();
+        Instant ouverture = Instant.parse("2026-11-24T18:00:00Z");
+        files.enregistrerVente(new Vente(spectacleId, ouverture));
+        files.enregistrerVente(new Vente(autreVente, ouverture));
+
+        // Même clé, donc même partition : ces messages sont lus dans cet ordre, StockEpuise en dernier.
+        String cle = spectacleId.toString();
+        publier("reservation.evenements", cle, "ceci n'est pas du JSON");
+        publier("reservation.evenements", cle, evenementReservation("VenteConfirmee", autreVente));
+        publier("reservation.evenements", cle, evenementReservation("StockEpuise", spectacleId));
+
+        Instant limite = Instant.now().plusSeconds(30);
+        while (!files.vente(spectacleId).orElseThrow().stockEpuise() && Instant.now().isBefore(limite)) {
+            Thread.sleep(200);
+        }
+        assertThat(files.vente(spectacleId)).contains(new Vente(spectacleId, ouverture, true));
+        assertThat(files.vente(autreVente)).contains(new Vente(autreVente, ouverture)); // VenteConfirmee ne ferme rien
+
+        files.enregistrerVente(new Vente(spectacleId, ouverture)); // VenteProgrammee relu
+        assertThat(files.vente(spectacleId).orElseThrow().stockEpuise()).isTrue();
+    }
+
+    static String evenementReservation(String type, UUID spectacleId) {
+        return """
+                {"id": "%s", "type": "%s", "version": 1, "source": "reservation", "time": "2026-12-16T18:04:12Z",
+                 "data": {"spectacleId": "%s", "placesVendues": 5000}}
+                """.formatted(UUID.randomUUID(), type, spectacleId);
     }
 
     @Test
