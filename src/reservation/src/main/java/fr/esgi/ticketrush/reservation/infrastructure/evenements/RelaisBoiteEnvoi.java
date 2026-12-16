@@ -56,12 +56,14 @@ class RelaisBoiteEnvoi {
         }
     };
 
+    // Lots de 200 : avec 20, le relais publiait 22 à 30 ventes par seconde pour plus de 40 confirmées au pic,
+    // et le tableau de bord prenait jusqu'à 17 s de retard. Avec 200 : p95 de 1,5 s (Q6, mesure du 16/12).
     @Scheduled(fixedDelayString = "${ticketrush.boite-envoi.intervalle-ms:500}")
     @Transactional
     public void publier() throws Exception {
         List<AEnvoyer> lot = jdbc.query("""
                 SELECT id, cle, contenu, traceparent FROM boite_envoi
-                WHERE publie_le IS NULL ORDER BY cree_le LIMIT 20
+                WHERE publie_le IS NULL ORDER BY cree_le LIMIT 200
                 FOR UPDATE SKIP LOCKED
                 """, (rs, n) -> new AEnvoyer(rs.getObject("id", UUID.class), rs.getString("cle"), rs.getString("contenu"),
                         rs.getString("traceparent")));
